@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 
+import pytest
 from sqlalchemy import select
 
 from app.models import AuditEvent, OrionDraft, OutboxMessage, TransitionItem, User
@@ -22,6 +23,8 @@ def _line_in(line, **changes):
         "id": line["id"],
         "line_key": line["line_key"],
         "category": line["category"],
+        "application": line["application"],
+        "support_cost_owner": line["support_cost_owner"],
         "description": line["description"],
         "vendor": line["vendor"],
         "pricing_basis": line["pricing_basis"],
@@ -65,7 +68,7 @@ def test_seeded_view(client, headers):
     assert body["version"]["version"] == 2 and body["version"]["status"] == "Inputs pending"
     assert [v["status"] for v in body["versions"]] == ["Superseded", "Inputs pending"]
     lines = {ln["line_key"]: ln for ln in body["lines"]}
-    assert len(lines) == 6
+    assert len(lines) == 7
     l1 = lines["L1"]
     assert l1["base_amount"] == 100_000 and l1["growth_pct"] == 10
     assert round(l1["yearly"][-1]["amount"], 2) == 146_410
@@ -83,7 +86,14 @@ def test_seeded_view(client, headers):
     assert body["explanation"] and "vs v1" in body["explanation"]
     assert body["approval"] is None
     assert body["total_label"].endswith(("M", "k"))
-    assert "AI tokens / inference" in body["categories"]
+    assert "Software as a Service" in body["categories"] and "Cost Take Out" in body["categories"]
+    assert body["cost_owners"] == ["Project", "ET SOM", "Mobility SOM", "Other"]
+    assert lines["L2"]["application"] == "Mobility Knowledge Agent"
+    assert lines["L2"]["support_cost_owner"] == "ET SOM"
+    assert lines["L7"]["is_saving"] is True and lines["L1"]["is_saving"] is False
+    assert body["our_cost_label"] == "Mobility SOM"
+    assert body["cto_total"] == pytest.approx(750_000)
+    assert body["net_total"] == pytest.approx(body["total"] - 750_000)
     other = _view(client, headers, "U12")
     assert other["version"]["can_edit"] is False and other["version"]["edit_denied_reason"]
 
@@ -134,7 +144,7 @@ def test_save_add_and_delete_lines(client, headers, fresh_seed):
     vid = body["version"]["id"]
     l2 = body["lines"][1]
     new = {
-        "category": "Licences",
+        "category": "Licenses",
         "description": "Extra licence",
         "base_amount": 1000,
         "growth_pct": 0,
@@ -144,8 +154,8 @@ def test_save_add_and_delete_lines(client, headers, fresh_seed):
     assert res.status_code == 200, res.text
     out = res.json()
     keys = [ln["line_key"] for ln in out["lines"]]
-    assert len(keys) == 6 and len(set(keys)) == 6 and keys[0] == "L1"
-    assert keys[-1] == "L7"  # a deleted line key is never reused (compare matches by key)
+    assert len(keys) == 7 and len(set(keys)) == 7 and keys[0] == "L1"
+    assert keys[-1] == "L8"  # a deleted line key is never reused (compare matches by key)
     assert out["version"]["status"] == "Inputs pending"
     assert out["lines"][-1]["input_status"] == "Provided"
 
@@ -345,7 +355,7 @@ def test_deleted_line_key_not_reused_and_compare_shows_removed_added(client, hea
     vid = body["version"]["id"]
     l5 = next(ln for ln in body["lines"] if ln["line_key"] == "L5")
     keep = [_line_in(ln) for ln in body["lines"] if ln["id"] != l5["id"]]
-    new = {"category": "Licences", "description": "Brand new audit", "base_amount": 5000}
+    new = {"category": "Licenses", "description": "Brand new audit", "base_amount": 5000}
     out = _save(client, headers, "U10", vid, [*keep, new], deleted=[l5["id"]])
     assert out.status_code == 200, out.text
     keys = [ln["line_key"] for ln in out.json()["lines"]]
@@ -401,3 +411,151 @@ def test_completion_hook_skips_not_applicable_item(client, headers, db, fresh_se
     assert _approve(client, headers, "U12", 2, rid).status_code == 200
     db.expire_all()
     assert db.get(TransitionItem, item_id).status == before
+
+
+def test_flagship_v1_total_is_unchanged_by_the_cto_line(client, headers):
+    res = client.get(f"{API}/ocet/compare?from=1&to=2", headers=headers("U01")).json()
+    # v1: L1..L5 gross cost only; the CTO line (L7) is a saving and is not in the total
+    assert res["from_total"] == pytest.approx(1_732_301.5472)
+    v1 = next(v for v in _view(client, headers)["versions"] if v["version"] == 1)
+    assert v1["total"] == pytest.approx(1_732_301.5472)
+
+
+def test_summary_rows_cost_our_cost_cto_net(client, headers):
+    body = _view(client, headers)
+    by_year = {y["year"]: y["amount"] for y in body["grand_total_by_year"]}
+    cto = {y["year"]: y["amount"] for y in body["cto_by_year"]}
+    net = {y["year"]: y["amount"] for y in body["net_by_year"]}
+    ours = {y["year"]: y["amount"] for y in body["our_cost_by_year"]}
+    assert all(abs(net[y] - (by_year[y] - cto[y])) < 1e-6 for y in by_year)
+    assert cto[2027] == 150_000 and ours[2027] == 120_000 + 18_000  # AMS + 3rd party support
+    assert all(c["category"] != "Cost Take Out" for c in body["category_totals"])
+
+
+def test_new_columns_round_trip_and_owner_is_validated(client, headers, fresh_seed):
+    body = _view(client, headers)
+    vid = body["version"]["id"]
+    lines = [_line_in(ln) for ln in body["lines"]]
+    lines[0]["application"] = "Other app"
+    lines[0]["support_cost_owner"] = "Other"
+    res = _save(client, headers, "U10", vid, lines)
+    assert res.status_code == 200, res.text
+    l1 = next(ln for ln in res.json()["lines"] if ln["line_key"] == "L1")
+    assert (l1["application"], l1["support_cost_owner"]) == ("Other app", "Other")
+    lines[0]["support_cost_owner"] = "Nobody"
+    assert _save(client, headers, "U10", vid, lines).status_code == 422
+    # omitted owner on a new line = the first option
+    new = {"category": "Other", "description": "x", "base_amount": 1}
+    res = _save(client, headers, "U10", vid, [*[_line_in(ln) for ln in body["lines"]], new])
+    assert res.json()["lines"][-1]["support_cost_owner"] == "Project"
+
+
+def test_submit_needs_a_cto_line(client, headers, fresh_seed):
+    body = _view(client, headers)
+    vid = body["version"]["id"]
+    l7 = next(ln for ln in body["lines"] if ln["line_key"] == "L7")
+    lines = _with_l6(body, 10_000)
+    for item in lines:
+        if item["line_key"] == "L7":
+            item["base_amount"] = None
+    res = _save(client, headers, "U11", vid, lines)
+    assert res.status_code == 200
+    refused = client.post(f"{API}/ocet/versions/{vid}/submit", headers=headers("U01"))
+    assert refused.status_code == 409
+    assert any("Cost Take Out (CTO)" in r for r in refused.json()["reasons"])
+    assert l7["is_saving"]
+
+
+def _set_option(db, list_key, value, **changes):
+    from app.domain import cfg
+    from app.models import OptionItem
+
+    row = db.scalars(
+        select(OptionItem).where(OptionItem.list_key == list_key, OptionItem.value == value)
+    ).one()
+    for name, val in changes.items():
+        if name == "meta":
+            row.meta = {**(row.meta or {}), **val}
+        else:
+            setattr(row, name, val)
+    db.commit()
+    cfg.invalidate()
+
+
+def test_saving_follows_the_admin_category_meta_without_resaving(client, headers, db, fresh_seed):
+    """F10: is_saving is read live, retired options included; stored column is only a fallback."""
+    before = _view(client, headers)
+    assert before["cto_total"] == pytest.approx(750_000)
+    cost_before = before["total"]
+    assert "Cost Take Out" in before["saving_categories"]
+
+    _set_option(db, "ocet_categories", "Cost Take Out", active=False)  # retire, still a saving
+    after = _view(client, headers)
+    assert after["cto_total"] == pytest.approx(750_000)
+    assert "Cost Take Out" in after["saving_categories"]
+    assert next(ln for ln in after["lines"] if ln["line_key"] == "L7")["is_saving"] is True
+
+    _set_option(db, "ocet_categories", "Cost Take Out", meta={"is_saving": False})
+    flipped = _view(client, headers)
+    assert flipped["cto_total"] == 0
+    assert flipped["total"] == pytest.approx(cost_before + 750_000)
+    assert "Cost Take Out" not in flipped["saving_categories"]
+    assert next(ln for ln in flipped["lines"] if ln["line_key"] == "L7")["is_saving"] is False
+    # the submit rule follows too: no saving line left
+    assert any("Cost Take Out (CTO)" in r for r in flipped["version"]["submit_denied_reasons"])
+
+    _set_option(db, "ocet_categories", "Software as a Service", meta={"is_saving": True})
+    assert "Software as a Service" in _view(client, headers)["saving_categories"]
+
+
+def test_compare_marks_saving_rows_and_gives_cto_and_net_deltas(client, headers, fresh_seed):
+    """F11."""
+    v1, v2 = _view(client, headers)["versions"]
+    cmp = client.get(
+        f"{API}/ocet/compare", params={"from": v1["id"], "to": v2["id"]}, headers=headers("U12")
+    ).json()
+    rows = {r["key"]: r for r in cmp["rows"]}
+    assert rows["L7"]["is_saving"] is True and rows["L1"]["is_saving"] is False
+    assert all(r["category"] != "Cost Take Out" for r in cmp["category_rows"])
+    assert cmp["cto_abs"] == pytest.approx(cmp["to_cto_total"] - cmp["from_cto_total"])
+    assert cmp["net_abs"] == pytest.approx(cmp["to_net_total"] - cmp["from_net_total"])
+    assert cmp["net_abs"] == pytest.approx(cmp["total_abs"] - cmp["cto_abs"])
+    body = _view(client, headers)
+    assert body["variance"]["cto_abs"] == pytest.approx(cmp["cto_abs"])
+    assert body["variance"]["net_abs"] == pytest.approx(cmp["net_abs"])
+    assert {r["key"]: r["is_saving"] for r in body["variance"]["by_line"]}["L7"] is True
+
+
+def test_submit_label_and_card_carry_cto_and_net(client, headers, db, fresh_seed):
+    """F12."""
+    body = _view(client, headers)
+    vid = body["version"]["id"]
+    assert _save(client, headers, "U11", vid, _with_l6(body, 10_000)).status_code == 200
+    sub = client.post(f"{API}/ocet/versions/{vid}/submit", headers=headers("U01")).json()
+    rid = sub["approval"]["request_id"]
+    label = client.get(f"{API}/approvals/{rid}", headers=headers("U13")).json()["subject_label"]
+    assert label.startswith("OCET v2 · 5-year total ")
+    assert " · CTO 750.0k · net 1.07M " in label
+    cards = db.scalars(select(OutboxMessage).where(OutboxMessage.channel == "Teams")).all()
+    text = " ".join(json.dumps(c.adaptive_card_json) for c in cards if c.adaptive_card_json)
+    assert "CTO 750.0k" in text and "net 1.07M" in text
+
+
+def test_our_cost_owner_uses_inactive_options_and_prefers_an_active_label(
+    client, headers, db, fresh_seed
+):
+    """F13."""
+    ours = _view(client, headers)["our_cost_label"]
+    assert ours == "Mobility SOM"
+    base_ours = next(r for r in _view(client, headers)["our_cost_by_year"] if r["year"] == 2027)[
+        "amount"
+    ]
+    _set_option(db, "ocet_cost_owners", "Mobility SOM", active=False)
+    retired = _view(client, headers)
+    assert retired["our_cost_label"] == "Mobility SOM"  # falls back to the inactive one
+    assert next(r for r in retired["our_cost_by_year"] if r["year"] == 2027)[
+        "amount"
+    ] == pytest.approx(base_ours)
+    _set_option(db, "ocet_cost_owners", "Other", meta={"is_ours": True})
+    both = _view(client, headers)
+    assert both["our_cost_label"] == "Other"  # first ACTIVE our-cost option wins

@@ -13,7 +13,7 @@ COMP_ITEM = "S45-014"  # Compliance lens (IRM reviews)
 
 
 def _upload(client, headers, user="U10", **form):
-    data = {"title": "Pen test report", "type": "Document", "item_id": TECH_ITEM, **form}
+    data = {"title": "Stress test report", "type": "Document", "item_id": TECH_ITEM, **form}
     files = {"file": ("pen test (final).pdf", b"%PDF-1.4 test content", "application/pdf")}
     return client.post(
         f"{API}/transitions/{T}/evidence", data=data, files=files, headers=headers(user)
@@ -53,7 +53,8 @@ def test_upload_download_round_trip(client, headers, db, fresh_seed):
     res = _upload(client, headers)
     assert res.status_code == 201, res.text
     ev = res.json()
-    assert ev["id"].startswith("EVD-") and ev["status"] == "Submitted"
+    assert ev["id"].startswith("EVD-") and ev["status"] == "Accepted"
+    assert ev["validated_by_orion"] is True and ev["review_note"]
     assert ev["has_file"] is True and ev["type"] == "Document"
     assert ev["url"].startswith("https://sharepoint.example/") and f"/{T}/" in ev["url"]
     assert ev["item_id"] == TECH_ITEM and ev["item_title"]
@@ -66,10 +67,11 @@ def test_upload_download_round_trip(client, headers, db, fresh_seed):
     assert (
         disp.startswith("attachment;") and ".pdf" in disp and "/" not in disp and ".." not in disp
     )
-    # audited as Human
+    # audited: created by the Human, then validated by the Orion agent
     events = _audit(db, ev["id"])
-    assert [e.action for e in events] == ["created"]
+    assert [e.action for e in events] == ["created", "validated"]
     assert events[0].actor_type == "Human" and events[0].actor_user_id == "U10"
+    assert events[1].actor_type == "Orion agent" and events[1].note == ev["review_note"]
     assert events[0].transition_id == T
 
 
@@ -87,9 +89,9 @@ def test_filters(client, headers, fresh_seed):
     assert all(r["item_id"] == TECH_ITEM for r in by_item)
     by_type = client.get(base, params={"type": "Link"}, headers=headers()).json()
     assert [r["id"] for r in by_type] == [link.json()["id"]]
-    by_status = client.get(base, params={"status": "Submitted"}, headers=headers()).json()
+    by_status = client.get(base, params={"status": "Accepted"}, headers=headers()).json()
     assert ev["id"] in [r["id"] for r in by_status]
-    assert all(r["status"] == "Submitted" for r in by_status)
+    assert all(r["status"] == "Accepted" for r in by_status)
 
 
 def test_link_and_email_signoff(client, headers, fresh_seed):
@@ -206,10 +208,10 @@ def test_review_permissions_by_lens(client, headers, db, fresh_seed):
     assert res.status_code == 200 and res.json()["status"] == "Rejected"
 
     events = _audit(db, tech["id"])
-    assert [e.action for e in events] == ["created", "accepted", "rejected"]
+    assert [e.action for e in events] == ["created", "validated", "accepted", "rejected"]
     assert events[1].before["status"] == "Submitted" and events[1].after["status"] == "Accepted"
-    assert events[2].before["status"] == "Accepted" and events[2].after["status"] == "Rejected"
-    assert all(e.actor_type == "Human" for e in events)
+    assert events[3].before["status"] == "Accepted" and events[3].after["status"] == "Rejected"
+    assert [e.actor_type for e in events] == ["Human", "Orion agent", "Human", "Human"]
 
 
 def test_reject_needs_note(client, headers, fresh_seed):
@@ -250,3 +252,28 @@ def test_upload_too_large_rejected(client, headers, fresh_seed, monkeypatch):
         headers=headers("U10"),
     )
     assert res.status_code in (413, 422)
+
+
+def test_cannot_reject_the_only_validated_evidence_of_a_completed_item(
+    client, headers, db, fresh_seed
+):
+    from app.models import TransitionItem
+
+    ev = _upload(client, headers).json()
+    assert ev["status"] == "Accepted"
+    item = db.scalars(
+        select(TransitionItem).where(
+            TransitionItem.transition_id == T, TransitionItem.playbook_item_id == TECH_ITEM
+        )
+    ).one()
+    item.status = "Complete"
+    item.playbook_item.requires_evidence = True
+    db.commit()
+    res = _review(client, headers, ev["id"], {"decision": "Reject", "note": "no"})
+    assert res.status_code == 409
+    assert res.json()["detail"].startswith(f"Reopen {TECH_ITEM} first: it is Complete")
+    assert _upload(client, headers, title="Stress test report 2").status_code == 201
+    # a second validated evidence exists now, so the first can be rejected
+    assert (
+        _review(client, headers, ev["id"], {"decision": "Reject", "note": "no"}).status_code == 200
+    )

@@ -246,7 +246,7 @@ def test_send_without_landscape_conflicts(client, headers, fresh_seed):
     assert client.post(f"{API}/support-models/{sid}/pptx", headers=headers()).status_code == 409
 
 
-def test_pptx_creates_evidence_and_versions(client, headers, fresh_seed):
+def test_pptx_creates_evidence_and_versions(client, headers, db, fresh_seed):
     model = _generate(client, headers)["support_model"]
     first = client.post(f"{API}/support-models/{model['id']}/pptx", headers=headers("U11"))
     assert first.status_code == 200, first.text
@@ -262,8 +262,17 @@ def test_pptx_creates_evidence_and_versions(client, headers, fresh_seed):
     ev = client.get(
         f"{API}/transitions/TR-0001/evidence", params={"item": "FW-035"}, headers=headers()
     ).json()
-    generated = [e for e in ev if e["type"] == "Generated"]
-    assert len(generated) == 2 and all(e["status"] == "Submitted" for e in generated)
+    generated = [e for e in ev if e["type"] == "Document" and "PPT v" in e["title"]]
+    assert len(generated) == 2 and all(e["status"] == "Accepted" for e in generated)
+    db.expire_all()
+    events = list(
+        db.scalars(
+            select(AuditEvent).where(
+                AuditEvent.entity == "Evidence", AuditEvent.entity_id == out["evidence_id"]
+            )
+        ).all()
+    )
+    assert [(e.action, e.actor_type) for e in events][-1] == ("validated", "Orion agent")
     view = client.get(f"{API}/transitions/TR-0001/support-model", headers=headers()).json()
     assert view["pptx"]["version"] == 2 and view["pptx"]["evidence_id"] == second["evidence_id"]
 

@@ -201,7 +201,7 @@ def test_ai_profile_and_eval_follow_the_switches_not_the_name(client, headers, d
 def test_unknown_project_type_is_refused(client, headers, fresh_seed):
     res = new_transition(client, headers, project_type="Does not exist")
     assert res.status_code == 422
-    assert any("Project type 'Does not exist'" in r for r in res.json()["reasons"])
+    assert any("Transition type 'Does not exist'" in r for r in res.json()["reasons"])
 
 
 def test_deactivated_type_stays_valid_on_old_transitions_only(client, headers, db, fresh_seed):

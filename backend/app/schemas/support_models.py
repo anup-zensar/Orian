@@ -72,6 +72,40 @@ class OpenQuestionIO(BaseModel):
         return bool(self.answer.strip())
 
 
+class FlowStepIO(BaseModel):
+    """One step of an incident or user-access flow. ``owner`` is the lane (who does it)."""
+
+    title: str = Field(default="", max_length=200)
+    owner: str = Field(default="", max_length=200)
+    detail: str = Field(default="", max_length=500)
+
+
+class RoutingIO(BaseModel):
+    issue_type: str = Field(default="", max_length=200)
+    team: str = Field(default="", max_length=200)
+
+
+class EnvironmentIO(BaseModel):
+    name: str = Field(default="", max_length=100)
+    url: str = Field(default="", max_length=500)
+
+
+class ScenarioIO(BaseModel):
+    """Support scenario: what breaks, which team supports it, who to contact (a suggestion)."""
+
+    scenario: str = Field(default="", max_length=300)
+    team: str = Field(default="", max_length=200)
+    contact: str = Field(default="To be confirmed with the team", max_length=300)
+
+
+class ThirdPartyIO(BaseModel):
+    name: str = Field(default="", max_length=200)
+    contact: str = Field(default="", max_length=300)
+
+
+SupportMode = Literal["components", "third_party"]
+
+
 class LandscapeIn(BaseModel):
     """Editable landscape (request body of PUT, and shape of the generated JSON)."""
 
@@ -85,6 +119,19 @@ class LandscapeIn(BaseModel):
     contacts: list[ContactIO] = Field(default=[], max_length=50)
     open_questions: list[OpenQuestionIO] = Field(default=[], max_length=50)
     sources: list[SourceIO] = Field(default=[], max_length=30)
+    # Task support model additions (all optional so stored landscapes still load).
+    support_mode: SupportMode = "components"
+    third_party: ThirdPartyIO = ThirdPartyIO()
+    incident_flow: list[FlowStepIO] = Field(default=[], max_length=20)
+    routing: list[RoutingIO] = Field(default=[], max_length=30)
+    ticket_fields: list[Annotated[str, StringConstraints(max_length=200)]] = Field(
+        default=[], max_length=30
+    )
+    uam_flow: list[FlowStepIO] = Field(default=[], max_length=20)
+    environments: list[EnvironmentIO] = Field(default=[], max_length=10)
+    proactive_alerts: list[Text] = Field(default=[], max_length=20)
+    solution_overview: Annotated[str, StringConstraints(max_length=3000)] = ""
+    support_scenarios: list[ScenarioIO] = Field(default=[], max_length=40)
 
 
 class LandscapeOut(LandscapeIn):

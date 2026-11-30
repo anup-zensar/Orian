@@ -107,7 +107,9 @@ def _generic(transition: Mapping[str, Any], inputs: Mapping[str, Any]) -> dict[s
         )
     components = components[:MAX_COMPONENTS]
 
+    extras = _extras(name, components, inputs)
     return {
+        **extras,
         "central_app": name,
         "hosting": "Shell Azure tenant (to be confirmed)",
         "vendor": "Product vendor",
@@ -151,6 +153,94 @@ def _generic(transition: Mapping[str, Any], inputs: Mapping[str, Any]) -> dict[s
         ],
         "sources": [],
     }
+
+
+TBC = "To be confirmed with the team"
+
+
+def _extras(
+    name: str, components: list[dict[str, Any]], inputs: Mapping[str, Any]
+) -> dict[str, Any]:
+    """Support-model additions generated from the components (generic landscape)."""
+    names = [str(c.get("name", "")) for c in components]
+    text = " ".join(str(v) for v in (inputs.get("texts") or {}).values()).lower()
+    if "third party" in text or "third-party" in text:
+        return {
+            "support_mode": "third_party",
+            "third_party": {"name": "Third-party supplier", "contact": TBC},
+        }
+    routing = [{"issue_type": "Application issue", "team": "L2 application support"}]
+    scenarios = [
+        {"scenario": f"{name} not available", "team": "L2 application support", "contact": TBC},
+        {"scenario": "Cannot sign in", "team": "Identity team (Entra ID)", "contact": TBC},
+        {
+            "scenario": "Site cannot reach the application",
+            "team": "Site systems team",
+            "contact": TBC,
+        },
+    ]
+    for comp in names:
+        if comp in ("Entra ID SSO", "L1 Service Desk", "Monitoring tool"):
+            continue
+        routing.append({"issue_type": f"{comp} issue", "team": f"{comp} support team"})
+        scenarios.append(
+            {"scenario": f"{comp} failing", "team": f"{comp} support team", "contact": TBC}
+        )
+    return {
+        "support_mode": "components",
+        "incident_flow": [dict(s) for s in _INCIDENT_FLOW],
+        "routing": routing[:6],
+        "ticket_fields": list(_TICKET_FIELDS),
+        "uam_flow": [dict(s) for s in _UAM_FLOW],
+        "environments": [
+            {"name": "UAT", "url": "to be provided"},
+            {"name": "Production", "url": "to be provided"},
+        ],
+        "proactive_alerts": ["Availability alert", "Integration failure alert"],
+        "solution_overview": f"{name}: overview to be taken from the SAD / HLD (to be confirmed).",
+        "support_scenarios": scenarios[:8],
+    }
+
+
+_INCIDENT_FLOW = (
+    {"title": "Report IT issue", "owner": "End user", "detail": "Reports the problem"},
+    {
+        "title": "Acknowledge",
+        "owner": "Service desk L1.5",
+        "detail": "Create ticket, confirm status",
+    },
+    {
+        "title": "Triage",
+        "owner": "Service desk L1.5",
+        "detail": "Classify, reproduce, basic checks",
+    },
+    {"title": "Escalate", "owner": "Service desk L1.5", "detail": "Evidence, impact, priority"},
+    {"title": "Route to support team", "owner": "Service desk L1.5", "detail": "By issue type"},
+    {"title": "Restore", "owner": "Support team", "detail": "Fix or workaround"},
+    {"title": "Update user", "owner": "Service desk L1.5", "detail": "Share fix or workaround"},
+    {"title": "Validate and close", "owner": "End user", "detail": "Confirm service restored"},
+)
+_TICKET_FIELDS = (
+    "User / site",
+    "Timestamp",
+    "Portal URL",
+    "Invoice or receipt ID",
+    "Screenshot / error",
+    "Business impact",
+)
+_UAM_FLOW = (
+    {"title": "Email request (add / modify / delete)", "owner": "Requester", "detail": ""},
+    {"title": "Validate request", "owner": "Service desk", "detail": "Identity, fields, need"},
+    {"title": "Confirm line-manager approval", "owner": "Service desk", "detail": ""},
+    {"title": "Obtain OLM approval", "owner": "Service desk", "detail": "If OLM approval needed"},
+    {"title": "Fulfil request", "owner": "Application support", "detail": ""},
+    {
+        "title": "Verify and record",
+        "owner": "Application support",
+        "detail": "Access check, audit trail",
+    },
+    {"title": "Notify and close", "owner": "Service desk", "detail": ""},
+)
 
 
 def _question(text: str) -> dict[str, str]:

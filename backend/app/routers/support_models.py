@@ -179,7 +179,7 @@ def generate_pptx(
     db: Session = Depends(get_db),
     user: User = Depends(require(Perm.EDIT_SUPPORT_MODEL)),
 ) -> PptxOut:
-    """Build the 5-slide .pptx (python-pptx, spec 10.6.2), store it as Evidence type "Generated"
+    """Build the 9-slide .pptx (python-pptx, spec 10.6.2), store it as Evidence type "Document"
     linked to FW-035 and return the download path (/evidence/<id>/download).
 
     403 without permission; 404 unknown id; 409 when there is no landscape. Any status allowed;

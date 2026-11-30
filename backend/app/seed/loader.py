@@ -364,6 +364,9 @@ def _library_rows(
                 note=f"SOM sign-off: {signoff}" if signoff else "",
                 is_compliance_control=fw["lens"] == "Compliance",
                 linked_module=_linked_module(fw["id"], FW_SHEET, fw["lens"]),
+                requires_evidence=bool(fw.get("requires_evidence", False)),
+                key_deliverable=bool(fw.get("key_deliverable", False)),
+                keywords=fw.get("keywords", ""),
                 active=True,
                 sort_order=order,
             )
@@ -393,6 +396,9 @@ def _library_rows(
                 note=ai.get("note", ""),
                 is_compliance_control=ai["is_compliance_control"],
                 linked_module=_linked_module(ai["id"], ai["source_sheet"], ai["lens"]),
+                requires_evidence=bool(ai.get("requires_evidence", False)),
+                key_deliverable=bool(ai.get("key_deliverable", False)),
+                keywords=ai.get("keywords", ""),
                 active=True,
                 sort_order=order,
             )
@@ -416,6 +422,9 @@ def _library_rows(
                     mandatory_rule="always" if gs["mandatory"] else None,
                     applies_to_project_types=[],
                     owner_role_hint=gs.get("owner_role_hint", ""),
+                    requires_evidence=bool(gs.get("requires_evidence", False)),
+                    key_deliverable=bool(gs.get("key_deliverable", False)),
+                    keywords=gs.get("keywords", ""),
                     active=True,
                     sort_order=order,
                 )
@@ -436,6 +445,9 @@ def _library_rows(
                 mandatory_rule=common["mandatory_rule"],
                 applies_to_project_types=[],
                 owner_role_hint=common.get("owner_role_hint", ""),
+                requires_evidence=bool(common.get("requires_evidence", False)),
+                key_deliverable=bool(common.get("key_deliverable", False)),
+                keywords=common.get("keywords", ""),
                 active=True,
                 sort_order=order,
             )
@@ -825,10 +837,9 @@ def _flagship_records(
     for evd in src["evidence"]:
         item = items[evd["item_id"]]
         accepted = evd["status"] == "Accepted"
-        reviewer = (
-            IRM_USER_ID if lens_by_id[evd["item_id"]] == "Compliance" else src["or_focal_user_id"]
-        )
         url, file_path = _seed_file(tid, evd["file"])
+        # CR-04 (A-119): evidence is validated by the Orion agent, never by a person, so the seeded
+        # Validated rows carry an Orion verdict (reviewed_at set, no reviewer) like a live upload.
         rows.append(
             Evidence(
                 id=evd["id"],
@@ -840,8 +851,13 @@ def _flagship_records(
                 file_path=file_path,
                 submitted_by=item.owner_user_id,
                 status=evd["status"],
-                reviewed_by=reviewer if accepted else None,
+                reviewed_by=None,
                 reviewed_at=now if accepted else None,
+                review_note=(
+                    f"Matches {evd['item_id']}: the title names the checklist item (sample data)."
+                    if accepted
+                    else None
+                ),
             )
         )
 
@@ -874,6 +890,9 @@ def _ocet_rows(ocet: dict[str, Any], transition: dict[str, Any], now: datetime) 
         return OcetLine(
             line_key=src["id"],
             category=src["category"],
+            application=src.get("application", ""),
+            support_cost_owner=src.get("support_cost_owner", "Project"),
+            is_saving=bool(src.get("is_saving", False)),
             description=src["description"],
             vendor=src["vendor"],
             pricing_basis=src["pricing_basis"],

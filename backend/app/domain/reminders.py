@@ -317,7 +317,7 @@ def _message_context(
             for line in p["lines"]
         ]
     elif c.rule_id == "R6":
-        ctx.update(monitoring=True, items=p["items"], gate_short="SG0-SG2")
+        ctx.update(monitoring=True, items=p["items"], gate_short=GATE_SHORT["SG2"])
     elif c.rule_id == "R7":
         ctx.update(support_model=True, subject=p["subject"])
     return ctx

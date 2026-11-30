@@ -1,7 +1,15 @@
-import { Badge, Caption1, Select, makeStyles, tokens } from '@fluentui/react-components';
+import {
+  Badge,
+  Caption1,
+  Select,
+  makeStyles,
+  mergeClasses,
+  tokens,
+} from '@fluentui/react-components';
+import { DataTable } from '../../components/DataTable';
 import { KpiTile } from '../../components/KpiTile';
 import type { OcetOut } from './api';
-import { fmtFull, fmtK, fmtPct, fmtSigned } from './format';
+import { fmtFull, fmtPct, fmtSigned } from './format';
 
 const useStyles = makeStyles({
   root: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalM },
@@ -11,6 +19,24 @@ const useStyles = makeStyles({
     display: 'grid',
     gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
     gap: tokens.spacingHorizontalM,
+  },
+  summary: { borderCollapse: 'collapse', width: '100%', minWidth: '560px' },
+  sth: {
+    textAlign: 'left',
+    padding: `${tokens.spacingVerticalXS} ${tokens.spacingHorizontalS}`,
+    backgroundColor: tokens.colorNeutralBackground2,
+    fontWeight: tokens.fontWeightSemibold,
+    fontSize: tokens.fontSizeBase200,
+    whiteSpace: 'nowrap',
+  },
+  std: {
+    padding: `${tokens.spacingVerticalXS} ${tokens.spacingHorizontalS}`,
+    borderTop: `1px solid ${tokens.colorNeutralStroke2}`,
+  },
+  snum: { textAlign: 'right', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' },
+  strongRow: {
+    fontWeight: tokens.fontWeightSemibold,
+    backgroundColor: tokens.colorNeutralBackground2,
   },
   chain: {
     display: 'flex',
@@ -46,6 +72,65 @@ export function StatusChip({ status }: { status: string }) {
     <Badge appearance="tint" color={VERSION_STATUS_COLOR[status] ?? 'informative'}>
       {status}
     </Badge>
+  );
+}
+
+/** Cost per year (budgets are approved yearly) plus the horizon total: cost, our cost, CTO, net. */
+function SummaryTable({ data }: { data: OcetOut }) {
+  const s = useStyles();
+  const years = data.years;
+  const at = (rows: { year: number; amount: number }[] | undefined, y: number) =>
+    rows?.find((r) => r.year === y)?.amount ?? 0;
+  const rows: {
+    label: string;
+    by: typeof data.grand_total_by_year;
+    total: number;
+    strong?: boolean;
+  }[] = [
+    { label: 'Total cost', by: data.grand_total_by_year, total: data.total },
+    ...(data.our_cost_label
+      ? [
+          {
+            label: `of which ${data.our_cost_label}`,
+            by: data.our_cost_by_year ?? [],
+            total: data.our_cost_total ?? 0,
+          },
+        ]
+      : []),
+    { label: 'Cost take-out (CTO)', by: data.cto_by_year ?? [], total: data.cto_total ?? 0 },
+    { label: 'Net cost', by: data.net_by_year ?? [], total: data.net_total ?? 0, strong: true },
+  ];
+  return (
+    <DataTable label={`Cost per year (${data.estimate.currency})`}>
+      <table className={s.summary}>
+        <thead>
+          <tr>
+            <th className={s.sth}>{`Cost (${data.estimate.currency})`}</th>
+            {years.map((y) => (
+              <th key={y} className={mergeClasses(s.sth, s.snum)}>
+                {y}
+              </th>
+            ))}
+            <th className={mergeClasses(s.sth, s.snum)}>{`${years.length}-year total`}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.label} className={r.strong ? s.strongRow : undefined}>
+              <td className={s.std}>{r.label}</td>
+              {years.map((y) => (
+                <td key={y} className={mergeClasses(s.std, s.snum)}>
+                  {fmtFull(at(r.by, y))}
+                </td>
+              ))}
+              <td className={mergeClasses(s.std, s.snum)}>
+                <strong>{fmtFull(r.total)}</strong>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </DataTable>
   );
 }
 
@@ -116,13 +201,8 @@ export function OcetHeader(props: { data: OcetOut; onPickVersion: (versionId: nu
           )}
         </div>
       </div>
+      <SummaryTable data={data} />
       <div className={s.tiles}>
-        <KpiTile
-          label={`${e.horizon_years}-year total (${e.currency})`}
-          value={fmtK(data.total)}
-          tone="info"
-          caption={`${fmtFull(data.total)} in full`}
-        />
         <KpiTile
           label={
             va.previous_version === null

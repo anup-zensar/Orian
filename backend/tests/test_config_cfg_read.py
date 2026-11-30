@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from app.domain import cfg, cfg_defaults
@@ -109,7 +111,12 @@ def test_roles(db) -> None:
 
 def test_intake_field_helpers(db) -> None:
     f = cfg.intake_field(db, "audience")
-    assert cfg.field_required(f, "Agentic AI") and not cfg.field_required(f, "Normal")
+    # CR-04: the seed no longer requires audience (hidden from the form); the by-type rule itself
+    # is still checked on a copy that the Admin could configure.
+    assert not cfg.field_required(f, "Agentic AI") and not f.visible
+    by_type = replace(f, required_mode="by_project_type", required_for_project_types=["Agentic AI"])
+    assert cfg.field_required(by_type, "Agentic AI") and not cfg.field_required(by_type, "Normal")
+    assert cfg.field_required(cfg.intake_field(db, "project_type"), "Normal")
     assert cfg.field_applies(f, "Normal", "GCC")
     assert [x.key for x in cfg.intake_fields(db, form="ai_profile")] == []
 

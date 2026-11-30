@@ -22,12 +22,13 @@ from app.models import (
     Condition,
     Evidence,
     ExceptionRecord,
+    PlaybookItem,
     Transition,
     TransitionItem,
     User,
 )
 from app.permissions import Perm, has_perm
-from app.rules import item_edit
+from app.rules import item_edit, item_rules
 from app.rules import status as status_rules
 from app.rules.checklist import EXCLUDED_BY_PROJECT_TYPE, EXCLUDED_BY_TIER
 from app.rules.constants import (
@@ -65,6 +66,7 @@ ITEM_FIELDS = (
     "applicability",
     "na_reason",
     "excluded_by",
+    "depends_on",
 )
 APPLICABILITY_FILTER = {
     "applies": APPLIES,
@@ -95,6 +97,14 @@ class _Context:
         self.db = db
         self._edit_cache: dict[tuple[str, bool, str | None], tuple[bool, str | None]] = {}
         self.users = users_by_id(db)
+        self.status_by_item: dict[str, str] = {
+            pid: status
+            for pid, status in db.execute(
+                select(TransitionItem.playbook_item_id, TransitionItem.status).where(
+                    TransitionItem.transition_id == transition.id
+                )
+            ).all()
+        }
         self.evidence_count: dict[int, int] = dict(
             db.execute(
                 select(Evidence.transition_item_id, func.count())
@@ -240,6 +250,11 @@ def _item_out(
         note=item.note or "",
         owner=person(ctx.users, item.owner_user_id),
         linked_module=item.linked_module,
+        requires_evidence=bool(pb.requires_evidence),
+        key_deliverable=bool(pb.key_deliverable),
+        keywords=pb.keywords or "",
+        depends_on=list(item.depends_on or []),
+        blocked_by=item_rules.blocked_by(item.depends_on or [], ctx.status_by_item),
         evidence_count=ctx.evidence_count.get(item.id, 0),
         open_condition_id=cond[1] if cond else None,
         exception_ref=exc.ref if exc else None,
@@ -339,6 +354,7 @@ def list_items(db: Session, transition_id: str, filters: ItemFilters, user: User
                 i.playbook_item_id,
                 i.playbook_item.title,
                 i.playbook_item.description,
+                i.playbook_item.keywords,
                 owner.name if owner else "",
             )
             return any(needle in (h or "").lower() for h in haystack)
@@ -394,6 +410,12 @@ def _check_patch_permissions(
         ensure_scope()
     if "na_reason" in fields and body.na_reason is not None:
         ensure_scope()
+    if (
+        "depends_on" in fields
+        and body.depends_on is not None
+        and list(dict.fromkeys(body.depends_on)) != list(item.depends_on or [])
+    ):
+        ensure_transition_role(db, user, transition, Perm.MANAGE_CONDITIONS)
     note_or_owner = ("note" in fields and body.note is not None) or (
         "owner_user_id" in fields and body.owner_user_id is not None
     )
@@ -429,12 +451,89 @@ def _input_errors(db: Session, lens: str, body: ItemPatchIn, item: TransitionIte
         reasons.append("Design effectiveness applies to Compliance items only")
     if body.owner_user_id is not None and db.get(User, body.owner_user_id) is None:
         reasons.append(f"User '{body.owner_user_id}' does not exist")
+    if "depends_on" in fields and body.depends_on is not None:
+        graph = {
+            pid: deps or []
+            for pid, deps in db.execute(
+                select(TransitionItem.playbook_item_id, TransitionItem.depends_on).where(
+                    TransitionItem.transition_id == item.transition_id
+                )
+            ).all()
+        }
+        reasons.extend(
+            item_rules.validate_depends_on(item.playbook_item_id, body.depends_on, graph)
+        )
     if body.condition is not None:
         cond = body.condition
         if db.get(User, cond.owner_user_id) is None:
             reasons.append(f"Condition owner '{cond.owner_user_id}' does not exist")
         if cond.due_gate not in GATE_ORDER:
             reasons.append(f"Unknown due gate '{cond.due_gate}'")
+    return reasons
+
+
+def has_validated_evidence(db: Session, item: TransitionItem) -> bool:
+    """A3: the item has at least one Accepted (validated) evidence record."""
+    return (
+        db.scalar(
+            select(func.count())
+            .select_from(Evidence)
+            .where(Evidence.transition_item_id == item.id, Evidence.status == "Accepted")
+        )
+        or 0
+    ) > 0
+
+
+def _item_rule_violations(
+    db: Session,
+    item: TransitionItem,
+    *,
+    new_status: str,
+    becomes_na: bool,
+    status_changes: bool,
+    na_changes: bool,
+    pending_depends_on: list[str] | None = None,
+) -> list[str]:
+    """Rules A3 (evidence), A4 (dependency) and A5 (key deliverable never N/A) for the resulting
+    state. Every path that changes a status as a person's decision goes through here."""
+    pb = item.playbook_item
+    reasons: list[str] = []
+    if status_changes and new_status in DONE_STATUSES:
+        reason = item_rules.evidence_violation(
+            item_id=item.playbook_item_id,
+            new_status=new_status,
+            requires_evidence=bool(pb.requires_evidence),
+            has_validated_evidence=(not pb.requires_evidence or has_validated_evidence(db, item)),
+        )
+        if reason:
+            reasons.append(reason)
+        deps = pending_depends_on if pending_depends_on is not None else (item.depends_on or [])
+        if deps:
+            rows = db.execute(
+                select(TransitionItem.playbook_item_id, TransitionItem.status, PlaybookItem.title)
+                .join(PlaybookItem, PlaybookItem.id == TransitionItem.playbook_item_id)
+                .where(
+                    TransitionItem.transition_id == item.transition_id,
+                    TransitionItem.playbook_item_id.in_(deps),
+                )
+            ).all()
+            statuses = {r[0]: r[1] for r in rows}
+            titles = {r[0]: r[2] for r in rows}
+            reasons.extend(
+                item_rules.dependency_violations(
+                    new_status=new_status,
+                    blocked=item_rules.blocked_by(deps, statuses),
+                    titles=titles,
+                )
+            )
+    if na_changes:
+        reason = item_rules.key_deliverable_na_violation(
+            item_id=item.playbook_item_id,
+            key_deliverable=bool(pb.key_deliverable),
+            becomes_na=becomes_na and item.status not in NA_STATUSES,
+        )
+        if reason:
+            reasons.append(reason)
     return reasons
 
 
@@ -572,6 +671,21 @@ def patch_item(db: Session, item_id: int, body: ItemPatchIn, user: User) -> Item
             severities=cfg.option_values(db, "severities"),
         )
     )
+    violations.extend(
+        _item_rule_violations(
+            db,
+            item,
+            new_status=new_status,
+            becomes_na=new_app == NOT_APPLICABLE or new_status in NA_STATUSES,
+            status_changes=status_changes,
+            na_changes=status_changes or app_changes,
+            pending_depends_on=(
+                list(dict.fromkeys(body.depends_on))
+                if "depends_on" in fields and body.depends_on is not None
+                else None
+            ),
+        )
+    )
     if violations:
         raise Conflict("Status rule violated", list(dict.fromkeys(violations)))
 
@@ -586,6 +700,8 @@ def patch_item(db: Session, item_id: int, body: ItemPatchIn, user: User) -> Item
         item.design_effectiveness = new_de
     if "owner_user_id" in fields and body.owner_user_id is not None:
         item.owner_user_id = body.owner_user_id
+    if "depends_on" in fields and body.depends_on is not None:
+        item.depends_on = list(dict.fromkeys(body.depends_on))
 
     after = audit.snapshot(item, ITEM_FIELDS)
     changed = [k for k in ITEM_FIELDS if before.get(k) != after.get(k)]
@@ -677,11 +793,26 @@ def bulk_items(db: Session, body: BulkItemsIn, user: User) -> BulkResultOut:
         if do_na and item.status in NA_STATUSES and body.owner_user_id is None:
             skipped.append(BulkSkippedOut(id=item_id, reason="Item is already N/A"))
             continue
+        key_na = (
+            item_rules.key_deliverable_na_violation(
+                item_id=item.playbook_item_id,
+                key_deliverable=bool(item.playbook_item.key_deliverable),
+                becomes_na=do_na and item.status not in NA_STATUSES,
+            )
+            if do_na
+            else None
+        )
+        if key_na and body.owner_user_id is None:
+            skipped.append(BulkSkippedOut(id=item_id, reason=key_na))
+            continue
+
+        if key_na:  # owner change still applies, but tell the user the N/A was refused
+            skipped.append(BulkSkippedOut(id=item_id, reason=key_na))
 
         before = audit.snapshot(item, ITEM_FIELDS)
         if body.owner_user_id is not None:
             item.owner_user_id = body.owner_user_id
-        if do_na and item.status not in NA_STATUSES and body.mark_na is not None:
+        if do_na and not key_na and item.status not in NA_STATUSES and body.mark_na is not None:
             item.applicability = NOT_APPLICABLE
             item.status = na_status_for(lens)
             item.na_reason = body.mark_na.reason.strip()

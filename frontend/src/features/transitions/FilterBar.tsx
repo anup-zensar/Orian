@@ -14,12 +14,7 @@ import {
   makeStyles,
   tokens,
 } from '@fluentui/react-components';
-import {
-  ChevronDown16Regular,
-  ChevronUp16Regular,
-  Dismiss12Regular,
-  Search20Regular,
-} from '@fluentui/react-icons';
+import { Dismiss12Regular, Search20Regular } from '@fluentui/react-icons';
 import type { IntakeFieldRef } from '../../api/types';
 import { useReference } from '../reference/api';
 import {
@@ -39,12 +34,10 @@ import {
 } from './useUrlFilters';
 
 const useStyles = makeStyles({
-  // Auto-fill grid: controls share one baseline and wrap with the width of the content.
+  // Two rows inside one card: the main filters, then the transition type and the custom fields.
   bar: {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 150px), 1fr))',
-    alignItems: 'end',
-    gap: tokens.spacingHorizontalM,
+    display: 'flex',
+    flexDirection: 'column',
     rowGap: tokens.spacingVerticalS,
     marginBottom: tokens.spacingVerticalL,
     minWidth: 0,
@@ -55,14 +48,18 @@ const useStyles = makeStyles({
     backgroundColor: tokens.colorNeutralBackground1,
     boxShadow: cardShadow,
   },
-  cellEnd: { display: 'flex', alignItems: 'center', minHeight: '32px', minWidth: 0 },
-  // More filters + Clear filters share one cell (two columns wide) so Clear never sits alone on a row.
-  actions: {
-    display: 'flex',
-    alignItems: 'center',
-    minHeight: '32px',
-    '@media (min-width: 700px)': { gridColumn: 'span 2' },
+  // Controls share one baseline and wrap with the width of the content (no sideways page scroll).
+  row: {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 150px), 1fr))',
+    alignItems: 'end',
+    gap: tokens.spacingHorizontalM,
+    rowGap: tokens.spacingVerticalS,
+    minWidth: 0,
   },
+  // Search is wide: two columns on wide screens.
+  search: { '@media (min-width: 700px)': { gridColumn: 'span 2' } },
+  cellEnd: { display: 'flex', alignItems: 'center', minHeight: '32px', minWidth: 0 },
   tags: { display: 'flex', flexWrap: 'wrap', gap: tokens.spacingHorizontalS, alignItems: 'center' },
 });
 
@@ -81,11 +78,6 @@ interface Props {
   notice?: string;
 }
 
-const STATUS_OPTIONS = [
-  ['Active', 'Active'],
-  ['Closed', 'Closed'],
-] as const;
-
 const YES_NO = [
   ['true', 'Yes'],
   ['false', 'No'],
@@ -94,6 +86,8 @@ const YES_NO = [
 /** Describes the filters that have no dropdown (they come from KPI tiles) as removable tags. */
 function tileFilterTags(f: UrlFilters): { key: FilterKey; label: string }[] {
   const tags: { key: FilterKey; label: string }[] = [];
+  // ?status=Active comes from the "Active transitions" tile; shown as a removable tag, not a dropdown.
+  if (f.status) tags.push({ key: 'status', label: `Status: ${f.status}` });
   if (f.decision_within_days)
     tags.push({
       key: 'decision_within_days',
@@ -134,22 +128,22 @@ export function FilterBar({ filters, update, clear, showMine, notice }: Props) {
   const portfolios = usePortfolios();
   const projectTypes = useProjectTypes();
   // Filter dropdowns for the custom fields an Admin marked filterable (yes/no and dropdown fields).
-  const customFilters = useIntakeFields().filter(
-    (f) => !f.builtin && f.filterable && (f.type === 'select' || f.type === 'boolean'),
-  );
+  const FIRST = ['servicenow_project_type', 'project_status', 'application_tier'];
+  const rank = (key: string) => {
+    const i = FIRST.indexOf(key.replace(/^cf_/, ''));
+    return i < 0 ? FIRST.length : i;
+  };
+  const customFilters = useIntakeFields()
+    .filter((f) => !f.builtin && f.filterable && (f.type === 'select' || f.type === 'boolean'))
+    .map((f, i) => ({ f, i }))
+    .sort((a, b) => rank(a.f.key) - rank(b.f.key) || a.i - b.i)
+    .map((x) => x.f);
   const ragOptions = ['Red', 'Amber', 'Green', 'Grey'].map(
     (rag) => [rag, rag === 'Grey' ? 'Not started' : optionLabel('rag_words', rag) || rag] as const,
   );
   const [dismissed, setDismissed] = useState<string | null>(null);
   const tags = tileFilterTags(filters);
   const hasAny = Object.keys(filters).length > 0;
-  // Less-used filters sit behind "More filters"; it opens by itself when the URL sets one of them.
-  const moreSet = Object.keys(filters).filter(
-    (k) => k === 'region' || k === 'status' || k === 'type' || k.startsWith('cf_'),
-  ).length;
-  const [more, setMore] = useState<boolean | null>(null);
-  const moreOpen = more ?? moreSet > 0;
-
   const dropdown = (
     key: FilterKey | CustomFilterKey,
     label: string,
@@ -173,67 +167,59 @@ export function FilterBar({ filters, update, clear, showMine, notice }: Props) {
   return (
     <>
       <div className={s.bar} role="search" aria-label="Filters">
-        <Field label="Search">
-          <Input
-            type="search"
-            contentBefore={<Search20Regular />}
-            placeholder="Name, ID, project ID, focal"
-            value={filters.q ?? ''}
-            onChange={(_, d) => update({ q: d.value || undefined }, { replace: true })}
-          />
-        </Field>
-        {dropdown(
-          'portfolio',
-          'Portfolio',
-          portfolios.map((p) => [p.name, p.label] as const),
-        )}
-        {dropdown(
-          'gate',
-          'Current gate',
-          (ref.data?.gates ?? []).map((g) => [g.code, g.short] as const),
-        )}
-        {dropdown('rag', 'RAG', ragOptions)}
-        {showMine && (
-          <div className={s.cellEnd}>
-            <Switch
-              label="Only mine"
-              checked={filters.mine === 'true'}
-              onChange={(_, d) => update({ mine: d.checked ? 'true' : undefined })}
-            />
+        <div className={s.row}>
+          <div className={s.search}>
+            <Field label="Search">
+              <Input
+                type="search"
+                contentBefore={<Search20Regular />}
+                placeholder="Name, TR ID or project ID"
+                value={filters.q ?? ''}
+                onChange={(_, d) => update({ q: d.value || undefined }, { replace: true })}
+              />
+            </Field>
           </div>
-        )}
-        <div className={s.actions}>
-          <Button
-            appearance="subtle"
-            aria-expanded={moreOpen}
-            icon={moreOpen ? <ChevronUp16Regular /> : <ChevronDown16Regular />}
-            iconPosition="after"
-            onClick={() => setMore(!moreOpen)}
-          >
-            More filters{moreSet > 0 ? ` (${moreSet})` : ''}
-          </Button>
-          <Button appearance="subtle" disabled={!hasAny} onClick={clear}>
-            Clear filters
-          </Button>
+          {dropdown(
+            'portfolio',
+            'Portfolio',
+            portfolios.map((p) => [p.name, p.label] as const),
+          )}
+          {dropdown(
+            'region',
+            'Region',
+            regions.map((r) => [r.value, r.label] as const),
+          )}
+          {dropdown(
+            'gate',
+            'Current gate',
+            (ref.data?.gates ?? []).map((g) => [g.code, g.short] as const),
+          )}
+          {dropdown('rag', 'RAG', ragOptions)}
+          {showMine && (
+            <div className={s.cellEnd}>
+              <Switch
+                label="Only mine"
+                checked={filters.mine === 'true'}
+                onChange={(_, d) => update({ mine: d.checked ? 'true' : undefined })}
+              />
+            </div>
+          )}
         </div>
-        {moreOpen && (
-          <>
-            {dropdown(
-              'region',
-              'Region',
-              regions.map((r) => [r.value, r.label] as const),
-            )}
-            {dropdown('status', 'Status', STATUS_OPTIONS)}
-            {dropdown(
-              'type',
-              'Project type',
-              projectTypes.map((t) => [t.code, t.label] as const),
-            )}
-            {customFilters.map((f) => (
-              <CustomFilter key={f.key} field={f} filters={filters} dropdown={dropdown} />
-            ))}
-          </>
-        )}
+        <div className={s.row}>
+          {dropdown(
+            'type',
+            'Transition type',
+            projectTypes.map((t) => [t.code, t.label] as const),
+          )}
+          {customFilters.map((f) => (
+            <CustomFilter key={f.key} field={f} filters={filters} dropdown={dropdown} />
+          ))}
+          <div className={s.cellEnd}>
+            <Button appearance="subtle" disabled={!hasAny} onClick={clear}>
+              Clear filters
+            </Button>
+          </div>
+        </div>
       </div>
       {notice && dismissed !== notice && (
         <MessageBar intent="info" role="status" style={{ marginBottom: 8 }}>

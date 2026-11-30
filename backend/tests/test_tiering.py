@@ -246,7 +246,7 @@ def test_tiering_is_for_ai_types_only(client, headers, fresh_seed):
     )["id"]
     res = client.put(f"{API}/transitions/{tid}/tier", json={"answers": {}}, headers=headers())
     assert res.status_code == 409
-    assert res.json()["detail"] == "Tiering applies to AI project types only"
+    assert res.json()["detail"] == "Tiering applies to AI transition types only"
     assert client.get(f"{API}/transitions/{tid}/ai-profile", headers=headers()).status_code == 409
 
 

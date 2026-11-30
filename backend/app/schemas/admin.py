@@ -43,6 +43,9 @@ class PlaybookItemAdminOut(ORMModel):
     owner_role_hint: str = ""
     active: bool = True
     linked_module: str | None = None  # OCET | SUPPORT_MODEL | None (A-10)
+    requires_evidence: bool = False  # A3: needs validated evidence to be completed
+    key_deliverable: bool = False  # A5: required to pass its gate, never N/A
+    keywords: str = ""  # comma-separated search words
     notice: str = ADMIN_NOTICE
 
 
@@ -56,6 +59,10 @@ class PlaybookItemUpdateIn(BaseModel):
     applicable_tiers: list[int] = []  # each 1..4 (422 otherwise)
     mandatory: bool = True
     active: bool = True
+    # omitted = unchanged
+    requires_evidence: bool | None = None
+    key_deliverable: bool | None = None
+    keywords: str | None = Field(default=None, max_length=500)
 
 
 class FlavourRuleOut(ORMModel):

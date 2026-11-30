@@ -354,6 +354,36 @@ class MockAIService:
         log_mock("AIService", "parse_command", characters=len(message or ""))
         return ai_chat.parse_command(message, catalog, vocab, context)
 
+    def validate_evidence(
+        self,
+        item_id: str | None,
+        item_title: str | None,
+        item_keywords: str | None,
+        item_description: str | None,
+        evidence_type: str,
+        title: str,
+        file_name: str | None,
+        file_size: int | None,
+        url: str | None,
+        text: str | None,
+    ) -> dict[str, Any]:
+        from app.services.mock import ai_evidence
+
+        simulate_latency()
+        log_mock("AIService", "validate_evidence", item=item_id, type=evidence_type)
+        return ai_evidence.validate_evidence(
+            item_id,
+            item_title,
+            item_keywords,
+            item_description,
+            evidence_type,
+            title,
+            file_name,
+            file_size,
+            url,
+            text,
+        )
+
     def insights(self, scope_data: Mapping[str, Any]) -> list[dict[str, Any]]:
         """Fixed templates over facts gathered by ``domain.insights`` (deterministic, FR-010/011).
 

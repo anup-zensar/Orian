@@ -21,6 +21,7 @@ import {
 import {
   ChevronDown20Regular,
   ChevronRight20Regular,
+  LockClosed16Regular,
   MoreHorizontal20Regular,
 } from '@fluentui/react-icons';
 import { ActorBadge } from '../../../components/ActorBadge';
@@ -109,6 +110,7 @@ function ItemRowImpl(p: ItemRowProps) {
   const { item } = p;
   const { data: reference } = useReference();
   const [open, setOpen] = useState(p.autoOpen);
+  const blockedBy = item.blocked_by ?? [];
   const excluded = item.applicability === 'Not applicable';
   const base = `/transitions/${encodeURIComponent(p.transitionId)}`;
   const pid = encodeURIComponent(item.item_id);
@@ -173,7 +175,6 @@ function ItemRowImpl(p: ItemRowProps) {
           appearance="subtle"
           size="small"
           icon={open ? <ChevronDown20Regular /> : <ChevronRight20Regular />}
-
           aria-expanded={open}
           aria-label={open ? `Collapse ${item.item_id}` : `Expand ${item.item_id}`}
           onClick={() => setOpen((o) => !o)}
@@ -184,6 +185,27 @@ function ItemRowImpl(p: ItemRowProps) {
             {item.title}
           </span>
           <div className={s.marks}>
+            {item.key_deliverable && (
+              <Badge size="small" appearance="tint" color="brand">
+                Key deliverable
+              </Badge>
+            )}
+            {item.requires_evidence && (
+              <Badge size="small" appearance="outline" title="Needs validated evidence to complete">
+                Needs evidence
+              </Badge>
+            )}
+            {blockedBy.length > 0 && (
+              <Badge
+                size="small"
+                appearance="tint"
+                color="warning"
+                icon={<LockClosed16Regular />}
+                title={`Cannot be completed until ${blockedBy.join(', ')} is done`}
+              >
+                Waiting for {blockedBy.join(', ')}
+              </Badge>
+            )}
             {item.tier_to_confirm && (
               <Badge size="small" appearance="tint" color="warning">
                 tier to confirm
@@ -355,6 +377,12 @@ function ItemRowImpl(p: ItemRowProps) {
                 {item.exception_ref}
                 {item.exception_status ? ` · ${item.exception_status}` : ''}
               </span>
+            </>
+          )}
+          {(item.depends_on ?? []).length > 0 && (
+            <>
+              <span className={s.label}>Needs first</span>
+              <span>{(item.depends_on ?? []).join(', ')}</span>
             </>
           )}
           {item.linked_module && (

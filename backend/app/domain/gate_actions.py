@@ -7,6 +7,8 @@ loader, so what the UI shows enabled is what the API accepts.
 
 from __future__ import annotations
 
+from datetime import date
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -26,6 +28,7 @@ from app.rules.constants import (
     GATE_TYPE,
     GATES,
 )
+from app.rules.decision_date import derive_next_decision_date
 from app.schemas.gates import ConditionIn
 
 REVIEW_FIELDS = ("gate", "gate_type", "outcome", "note", "conditions_created")
@@ -134,15 +137,25 @@ def _record_review(
     return review
 
 
+def _as_date(value: object) -> date | None:
+    try:
+        return date.fromisoformat(str(value)) if value else None
+    except ValueError:
+        return None
+
+
 def _advance(db: Session, transition: Transition, user: User, new_gate: str, why: str) -> None:
     before = transition.current_gate
     if new_gate == before:
         return
     transition.current_gate = new_gate
-    # The date belonged to the gate that was just decided; the OR focal sets the next one
-    # (Orion never invents a date). A stale date would drive wrong RAG and reminders.
+    # The date belonged to the gate that was just decided; the next one is derived from the planned
+    # AtD / AtO dates (nothing is invented: no planned date means no decision date).
     old_date = transition.next_decision_date
-    transition.next_decision_date = None
+    custom = transition.custom_fields or {}
+    transition.next_decision_date = derive_next_decision_date(
+        new_gate, _as_date(custom.get("atd_date")), _as_date(custom.get("ato_date"))
+    )
     audit.record(
         db,
         actor=user,
@@ -152,7 +165,12 @@ def _advance(db: Session, transition: Transition, user: User, new_gate: str, why
         action="gate_advanced",
         transition_id=transition.id,
         before={"current_gate": before, "next_decision_date": str(old_date) if old_date else None},
-        after={"current_gate": new_gate, "next_decision_date": None},
+        after={
+            "current_gate": new_gate,
+            "next_decision_date": (
+                str(transition.next_decision_date) if transition.next_decision_date else None
+            ),
+        },
         note=why,
     )
 

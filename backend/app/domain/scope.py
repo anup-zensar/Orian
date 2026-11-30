@@ -174,7 +174,9 @@ def plan_transition(
 
 
 def is_locked(row: PlaybookItem) -> bool:
-    """Mandatory golden-set rows and "always" common rows are locked to Yes."""
+    """Mandatory golden-set rows, "always" common rows and key deliverables (A5) are locked to Yes."""
+    if row.key_deliverable:
+        return True
     if row.source == SOURCE_PORTFOLIO:
         return bool(row.mandatory)
     if row.source == SOURCE_COMMON:
@@ -537,7 +539,11 @@ def update_scope(db: Session, user: User, t: Transition, body: ScopeUpdateIn) ->
             [f"{i} is not a golden-set or common item of this transition" for i in unknown],
         )
     locked = [
-        f"{d.item_id} is mandatory and cannot be set to '{d.applies}'"
+        (
+            f"{d.item_id} is a key deliverable and cannot be marked Not applicable."
+            if rows[d.item_id].key_deliverable
+            else f"{d.item_id} is mandatory and cannot be set to '{d.applies}'"
+        )
         for d in body.decisions
         if d.applies != _YES and is_locked(rows[d.item_id])
     ]

@@ -53,7 +53,7 @@ export function AddTypeDialog(props: {
     <ReturnFocusDialog open onOpenChange={(_, d) => !d.open && props.onClose()}>
       <DialogSurface>
         <DialogBody>
-          <DialogTitle>Add project type</DialogTitle>
+          <DialogTitle>Add transition type</DialogTitle>
           <DialogContent>
             <TypeFields
               draft={draft}
@@ -68,7 +68,7 @@ export function AddTypeDialog(props: {
             </Button>
             <DisabledReason reason={name ? null : 'Enter a display name.'}>
               <Button appearance="primary" onClick={save} disabled={create.isPending || !name}>
-                {create.isPending ? 'Saving...' : 'Add project type'}
+                {create.isPending ? 'Saving...' : 'Add transition type'}
               </Button>
             </DisabledReason>
           </DialogActions>

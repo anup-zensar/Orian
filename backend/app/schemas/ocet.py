@@ -54,7 +54,10 @@ class OcetCurrentVersionOut(OcetVersionOut):
 class OcetLineOut(BaseModel):
     id: int
     line_key: str  # "L1", stable across versions
-    category: str
+    category: str  # shown as "Support cost category"
+    application: str = ""
+    support_cost_owner: str = ""
+    is_saving: bool = False  # CTO line: a saving, subtracted from cost
     description: str
     vendor: str
     pricing_basis: str
@@ -86,12 +89,15 @@ class VarianceRowOut(BaseModel):
     abs_change: float
     pct_change: float | None  # None when previous_total is 0
     status: RowStatus
+    is_saving: bool = False  # CTO (cost take-out) line, not cost
 
 
 class VarianceOut(BaseModel):
     previous_version: int | None  # None for v1 (everything "added")
     total_abs: float
     total_pct: float | None
+    cto_abs: float = 0.0  # change of the CTO total (saving)
+    net_abs: float = 0.0  # change of the net total (cost - CTO)
     by_category: list[VarianceRowOut]
     by_line: list[VarianceRowOut]
 
@@ -120,8 +126,15 @@ class OcetOut(BaseModel):
     version: OcetCurrentVersionOut
     lines: list[OcetLineOut]
     category_totals: list[CategoryTotalOut]
-    grand_total_by_year: list[YearAmount]
+    grand_total_by_year: list[YearAmount]  # gross cost (savings excluded)
     total: float
+    our_cost_label: str = ""  # label of the support cost owner shown in its own row
+    our_cost_by_year: list[YearAmount] = []
+    our_cost_total: float = 0.0
+    cto_by_year: list[YearAmount] = []  # savings (positive numbers)
+    cto_total: float = 0.0
+    net_by_year: list[YearAmount] = []  # cost - CTO
+    net_total: float = 0.0
     total_label: str  # "1.92M" (rules.ocet.format_total_label)
     variance: VarianceOut
     approval: OcetApprovalOut | None
@@ -132,12 +145,16 @@ class OcetOut(BaseModel):
     pricing_bases: list[str]  # reference ocet.pricing_basis
     currencies: list[str]  # reference ocet.currencies
     default_growth_pct: dict[str, float] = {}  # reference ocet.default_growth_pct by category
+    cost_owners: list[str] = []  # admin list ocet_cost_owners
+    saving_categories: list[str] = []  # categories flagged is_saving (CTO) by the admin
 
 
 class OcetLineIn(BaseModel):
     id: int | None = None  # None = new line
     line_key: str | None = Field(default=None, max_length=10)
     category: str
+    application: str = Field(default="", max_length=120)
+    support_cost_owner: str | None = None  # none = the first support cost owner
     description: str = Field(default="", max_length=2000)
     vendor: str = Field(default="", max_length=120)
     pricing_basis: str | None = None  # none = the default pricing basis (Rules & thresholds)
@@ -173,6 +190,7 @@ class CompareRowOut(BaseModel):
     abs_change: float
     pct_change: float | None
     status: RowStatus
+    is_saving: bool = False  # CTO (cost take-out) line, not cost
     from_yearly: list[YearAmount] = []
     to_yearly: list[YearAmount] = []
 
@@ -196,3 +214,9 @@ class OcetCompareOut(BaseModel):
     to_total: float
     total_abs: float
     total_pct: float | None
+    from_cto_total: float = 0.0  # CTO (saving) total of each version
+    to_cto_total: float = 0.0
+    cto_abs: float = 0.0
+    from_net_total: float = 0.0  # net = cost - CTO
+    to_net_total: float = 0.0
+    net_abs: float = 0.0

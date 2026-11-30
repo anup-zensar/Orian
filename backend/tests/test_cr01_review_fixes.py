@@ -116,6 +116,18 @@ def test_template_markup_and_duplicate_keys(client, headers, fresh_seed):
 def test_required_field_cannot_be_hidden_and_retiring_drops_the_requirement(
     client, headers, fresh_seed
 ):
+    # CR-04: audience is hidden and not required in the seed; the Admin shows it again and makes the
+    # AI type require it, then hiding it must be refused while the type still requires it.
+    shown = client.patch(
+        f"{API}/admin/intake-fields/audience", json={"visible": True}, headers=_admin(headers)
+    )
+    assert shown.status_code == 200, shown.text
+    required = client.patch(
+        f"{API}/admin/project-types/Agentic%20AI",
+        json={"required_intake_fields": ["audience"]},
+        headers=_admin(headers),
+    )
+    assert required.status_code == 200, required.text
     res = client.patch(
         f"{API}/admin/intake-fields/audience", json={"visible": False}, headers=_admin(headers)
     )

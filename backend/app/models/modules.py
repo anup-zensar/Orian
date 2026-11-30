@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import JSON, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base, TimestampMixin
@@ -57,6 +57,9 @@ class OcetLine(TimestampMixin, Base):
     version_id: Mapped[int] = mapped_column(ForeignKey("ocet_versions.id"), index=True)
     line_key: Mapped[str] = mapped_column(String(10))  # "L1" – stable across versions (variance)
     category: Mapped[str] = mapped_column(String(60))
+    application: Mapped[str] = mapped_column(String(120), default="")
+    support_cost_owner: Mapped[str] = mapped_column(String(60), default="Project")
+    is_saving: Mapped[bool] = mapped_column(Boolean, default=False)  # CTO: from the category meta
     description: Mapped[str] = mapped_column(Text, default="")
     vendor: Mapped[str] = mapped_column(String(120), default="")
     pricing_basis: Mapped[str] = mapped_column(String(40), default="Fixed (contract)")

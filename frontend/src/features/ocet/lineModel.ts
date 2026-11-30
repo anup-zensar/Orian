@@ -6,6 +6,8 @@ export interface EditLine {
   id: number | null;
   line_key: string | null;
   category: string;
+  application: string;
+  support_cost_owner: string;
   description: string;
   vendor: string;
   pricing_basis: string;
@@ -26,6 +28,8 @@ export function fromServer(l: OcetLine): EditLine {
     id: l.id,
     line_key: l.line_key,
     category: l.category,
+    application: l.application ?? '',
+    support_cost_owner: l.support_cost_owner ?? '',
     description: l.description,
     vendor: l.vendor,
     pricing_basis: l.pricing_basis,
@@ -42,13 +46,20 @@ export function fromServer(l: OcetLine): EditLine {
 }
 
 let counter = 0;
-export function newLine(category: string, pricingBasis: string, growth: number): EditLine {
+export function newLine(
+  category: string,
+  pricingBasis: string,
+  growth: number,
+  costOwner: string,
+): EditLine {
   counter += 1;
   return {
     key: `N${counter}`,
     id: null,
     line_key: null,
     category,
+    application: '',
+    support_cost_owner: costOwner,
     description: '',
     vendor: '',
     pricing_basis: pricingBasis,
@@ -88,6 +99,8 @@ export function toInput(l: EditLine): OcetLineIn {
     id: l.id,
     line_key: l.line_key,
     category: l.category,
+    application: l.application,
+    support_cost_owner: l.support_cost_owner,
     description: l.description,
     vendor: l.vendor,
     pricing_basis: l.pricing_basis,

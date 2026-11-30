@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
   Button,
+  Checkbox,
   DialogActions,
   DialogBody,
   DialogContent,
@@ -50,6 +51,9 @@ export function ItemDialog(props: { item?: PlaybookItem; onClose: () => void }) 
   const [tiers, setTiers] = useState<number[]>(item?.applicable_tiers ?? []);
   const [mandatory, setMandatory] = useState(item?.mandatory ?? true);
   const [active, setActive] = useState(item?.active ?? true);
+  const [requiresEvidence, setRequiresEvidence] = useState(item?.requires_evidence ?? false);
+  const [keyDeliverable, setKeyDeliverable] = useState(item?.key_deliverable ?? false);
+  const [keywords, setKeywords] = useState(item?.keywords ?? '');
   const [ownerHint, setOwnerHint] = useState('');
   const [ownerRole, setOwnerRole] = useState('');
   const [types, setTypes] = useState<string[]>([]);
@@ -77,6 +81,9 @@ export function ItemDialog(props: { item?: PlaybookItem; onClose: () => void }) 
             applicable_tiers: tiers,
             mandatory,
             active,
+            requires_evidence: requiresEvidence,
+            key_deliverable: keyDeliverable,
+            keywords: keywords.trim(),
           },
         },
         { onSuccess: done },
@@ -92,6 +99,9 @@ export function ItemDialog(props: { item?: PlaybookItem; onClose: () => void }) 
           lens: lens as Lens,
           applicable_tiers: tiers,
           mandatory,
+          requires_evidence: requiresEvidence,
+          key_deliverable: keyDeliverable,
+          keywords: keywords.trim(),
           owner_role_hint: ownerHint,
           default_owner_role: ownerRole || null,
           applies_to_project_types: types,
@@ -193,8 +203,8 @@ export function ItemDialog(props: { item?: PlaybookItem; onClose: () => void }) 
                   </Select>
                 </Field>
                 <CheckGroup
-                  label="Project types"
-                  hint="Leave all unticked to include the item for every project type, also future ones."
+                  label="Transition types"
+                  hint="Leave all unticked to include the item for every transition type, also future ones."
                   options={projectTypes.map((p) => ({ value: p.code, label: p.label }))}
                   value={types}
                   onChange={setTypes}
@@ -206,6 +216,22 @@ export function ItemDialog(props: { item?: PlaybookItem; onClose: () => void }) 
               checked={mandatory}
               onChange={(_, d) => setMandatory(d.checked)}
             />
+            <Checkbox
+              label="Needs evidence to complete"
+              checked={requiresEvidence}
+              onChange={(_, d) => setRequiresEvidence(d.checked === true)}
+            />
+            <Checkbox
+              label="Key deliverable (required to pass its gate)"
+              checked={keyDeliverable}
+              onChange={(_, d) => setKeyDeliverable(d.checked === true)}
+            />
+            <Field
+              label="Search keywords"
+              hint="Comma-separated words people use for this item, for example SAD, HLD, solution overview."
+            >
+              <Input value={keywords} onChange={(_, d) => setKeywords(d.value)} />
+            </Field>
             {item && (
               <Switch label="Active" checked={active} onChange={(_, d) => setActive(d.checked)} />
             )}

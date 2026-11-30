@@ -296,15 +296,19 @@ def test_accept_request_approval_creates_draft_or_explains(client, db, headers, 
 
 
 def test_accept_request_inputs(client, db, headers, fresh_seed):
-    line = db.get(OcetLine, 11)
+    # The flagship v2 line that still has no base amount (L6 monitoring); found by meaning, not by
+    # row id, because the seeded CTO line (L7, CR-04) shifts the ids.
+    line = db.scalar(select(OcetLine).where(OcetLine.line_key == "L6"))
+    assert line is not None and line.base_amount is None
     line.input_status = "Missing"
     db.commit()
-    row = _make(db, "request_inputs", {"version_id": line.version_id, "line_ids": [line.id]})
+    line_id = line.id
+    row = _make(db, "request_inputs", {"version_id": line.version_id, "line_ids": [line_id]})
     res = _accept(client, headers, row.id)
     assert res.status_code == 200, res.text
     assert db.get(OrionDraft, res.json()["result"]["draft_id"]).kind == "Input request"
     db.expire_all()
-    assert db.get(OcetLine, 11).input_status == "Requested"
+    assert db.get(OcetLine, line_id).input_status == "Requested"
 
 
 def test_accept_request_exception(client, db, headers, fresh_seed):
@@ -425,8 +429,9 @@ def test_add_evidence_is_submitted_never_accepted(client, db, headers, fresh_see
     res = _accept(client, headers, row.id, FOCAL)
     assert res.status_code == 200, res.text
     evidence = db.get(Evidence, res.json()["result"]["evidence_id"])
-    assert evidence.status == "Submitted" and evidence.text == text
-    assert evidence.reviewed_by is None
+    # Orion validates new evidence at once; no human reviewer and the item status is untouched
+    assert evidence.status in ("Accepted", "Rejected") and evidence.text == text
+    assert evidence.reviewed_by is None and evidence.review_note
 
 
 def test_create_transition_is_a_handoff(client, db, headers, fresh_seed):

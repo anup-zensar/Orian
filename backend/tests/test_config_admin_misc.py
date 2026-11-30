@@ -222,12 +222,12 @@ def test_the_last_active_project_type_stays(client, headers, fresh_seed) -> None
             == 200
         )
     r = client.patch(f"{API}/admin/project-types/Agentic AI", json={"active": False}, headers=h)
-    assert r.status_code == 422 and "At least one project type" in r.json()["reasons"][0]
+    assert r.status_code == 422 and "At least one transition type" in r.json()["reasons"][0]
 
 
 def test_required_fields_are_one_truth_on_both_sides(client, headers, fresh_seed) -> None:
     h = _h(headers)
-    assert "audience" in _type(client, headers, "Agentic AI")["required_intake_fields"]
+    assert _type(client, headers, "Agentic AI")["required_intake_fields"] == []
     # edit the FIELD side: refused, built-in fields follow their project types
     r = client.patch(
         f"{API}/admin/intake-fields/audience",
@@ -246,7 +246,7 @@ def test_required_fields_are_one_truth_on_both_sides(client, headers, fresh_seed
     assert "Infrastructure" not in fields["audience"]["required_for_project_types"]
     assert "Infrastructure" in fields["write_actions"]["required_for_project_types"]
     assert _type(client, headers, "Infrastructure")["required_intake_fields"] == ["write_actions"]
-    assert "Agentic AI" in fields["audience"]["required_for_project_types"]
+    assert "Agentic AI" not in fields["audience"]["required_for_project_types"]
 
 
 def test_checklist_rules(client, headers, fresh_seed) -> None:

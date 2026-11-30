@@ -146,6 +146,7 @@ def test_intake_fields_seeded_in_form_order(db) -> None:
     assert keys == [
         "name",
         "servicenow_project_id",
+        "servicenow_project_type",
         "project_type",
         "portfolio",
         "region",
@@ -168,16 +169,17 @@ def test_intake_fields_seeded_in_form_order(db) -> None:
         "atd_date",
         "ato_date",
     ]
-    assert {"audience", "write_actions", "sensitive_data"} <= set(
-        cfg.required_fields_for(db, "Agentic AI")
-    )
-    assert "audience" not in cfg.required_fields_for(db, "Normal")
+    # Audience, write actions, sensitive data and target gate are off the form (client review).
+    hidden = {"audience", "write_actions", "sensitive_data", "target_gate", "next_decision_date"}
+    assert {f.key for f in cfg.intake_fields(db) if not f.visible} == hidden
+    assert not hidden & set(cfg.required_fields_for(db, "Agentic AI"))
+    assert not hidden & set(cfg.required_fields_for(db, "Normal"))
     assert {"name", "project_type", "portfolio", "region", "or_focal_user_id"} <= set(
         cfg.required_fields_for(db, "Normal")
     )
     assert (
-        db.query(IntakeField).filter(IntakeField.builtin.is_(False)).count() == 4
-    )  # CR-03 sample fields
+        db.query(IntakeField).filter(IntakeField.builtin.is_(False)).count() == 5
+    )  # CR-03 sample fields + the ServiceNow project type
 
 
 def test_approval_chains_flag_the_mock_step(db) -> None:

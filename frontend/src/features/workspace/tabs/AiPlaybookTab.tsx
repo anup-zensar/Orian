@@ -24,7 +24,7 @@ export function AiPlaybookTab({ transitionId }: TabProps) {
       ) : transition.isError ? (
         <ErrorState error={transition.error} />
       ) : !transition.data.has_ai_profile && !transition.data.has_eval_metrics ? (
-        <EmptyState message="The AI playbook applies to AI project types only." />
+        <EmptyState message="The AI playbook applies to AI transition types only." />
       ) : (
         <>
           {transition.data.requires_tiering && <TierCard transition={transition.data} />}

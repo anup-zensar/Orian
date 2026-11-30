@@ -41,7 +41,10 @@ def test_flagship_not_ready_for_atd_with_scripted_blockers(client, headers):
     blocking = _blocking_ids(data)
     # S45-014: red-team evidence non-compliant, critical, EX-01 pending
     assert blocking["S45-014"]["reason"] == "Non-compliant (Critical); exception EX-01 pending"
-    assert [i["item_id"] for i in data["critical_gaps"]] == ["S45-014"]
+    # A5: key deliverables due at AtD that are not done (OCET, support model) are listed as critical too
+    assert [i["item_id"] for i in data["critical_gaps"]] == ["S45-014", "FW-008", "FW-035"]
+    keys = {i["item_id"]: i["reason"] for i in data["critical_gaps"]}
+    assert keys["FW-008"].startswith("Key deliverable missing: ")
     assert [(e["ref"], e["item_id"]) for e in data["pending_exceptions"]] == [("EX-01", "S45-014")]
     # FW-008 OCET, FW-035 support-model gap, S3-019 (CON-001)
     assert "OCET" in blocking["FW-008"]["reason"]
@@ -153,8 +156,43 @@ def _review(client, headers, tid, gate, body, user=None):
     )
 
 
-def test_stage_review_sg3_hold_proceed_blocked_then_conditions_advance(client, headers, fresh_seed):
+def _finish_key_deliverables(db, tid, gate):
+    """Set the key deliverables due at ``gate`` to Complete (the evidence rule is tested elsewhere)."""
+    db.expire_all()
+    rows = db.scalars(
+        select(TransitionItem).where(
+            TransitionItem.transition_id == tid, TransitionItem.due_gate == gate
+        )
+    ).all()
+    for row in rows:
+        if row.playbook_item.key_deliverable and row.applicability == "Applies":
+            row.status = "Complete"
+    db.commit()
+
+
+def test_stage_review_sg3_hold_proceed_blocked_then_conditions_advance(
+    client, headers, db, fresh_seed
+):
     tid = "TR-0003"  # seeded at SG3 (Agentic AI, tier 2 Confirmed)
+    # A5: SG3 key deliverables (test strategy, test results) that are not done block every outcome
+    data = _readiness(client, headers, tid)
+    assert data["gate"] == "SG3" and data["verdict"] == "Not ready"
+    assert {i["item_id"] for i in data["critical_gaps"]} >= {"FW-017", "FW-021"}
+    blocked = _review(
+        client,
+        headers,
+        tid,
+        "SG3",
+        {
+            "outcome": "Proceed with conditions",
+            "conditions": [
+                {"item_id": "FW-017", "owner_user_id": "U10", "due_gate": "SG4_ATD", "text": "x"}
+            ],
+        },
+    )
+    assert blocked.status_code == 409
+    assert any(r.startswith("Key deliverable missing: ") for r in blocked.json()["reasons"])
+    _finish_key_deliverables(db, tid, "SG3")
     data = _readiness(client, headers, tid)
     assert data["gate"] == "SG3" and data["verdict"] == "Ready with conditions"
     items = sorted(_blocking_ids(data))

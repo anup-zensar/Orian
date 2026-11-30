@@ -9,7 +9,7 @@ const useStyles = makeStyles({
   preview: { color: tokens.colorNeutralForeground2 },
 });
 
-/** The shared form body of the Add project type dialog and the side panel. */
+/** The shared form body of the Add transition type dialog and the side panel. */
 export function TypeFields(props: {
   draft: TypeDraft;
   onChange: (patch: Partial<TypeDraft>) => void;
@@ -73,7 +73,7 @@ export function TypeFields(props: {
       <FormFull>
         <CheckGroup
           label="Intake fields that must be filled in"
-          hint="A custom field only appears here once it exists. Add the project type first, then tick it on the field if needed."
+          hint="A custom field only appears here once it exists. Add the transition type first, then tick it on the field if needed."
           options={requirable.map((f) => ({ value: f.key, label: f.label }))}
           value={draft.required_intake_fields}
           onChange={(v) => onChange({ required_intake_fields: v })}

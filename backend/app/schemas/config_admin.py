@@ -158,6 +158,9 @@ class PlaybookItemCreateIn(BaseModel):
     owner_role_hint: Text200 = ""
     default_owner_role: Code | None = None  # a role code
     linked_module: Literal["OCET", "SUPPORT_MODEL"] | None = None
+    requires_evidence: bool = False
+    key_deliverable: bool = False
+    keywords: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)] = ""
 
 
 PlaybookItemCreateOut = PlaybookItemAdminOut

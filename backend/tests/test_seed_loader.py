@@ -104,7 +104,7 @@ def test_transitions_dates_and_roles(db):
     assert flagship.is_flagship and flagship.assessment_launched_at is not None
     assert flagship.audience == "Internal department" and flagship.write_actions == "No"
     assert flagship.sensitive_data == "No" and flagship.target_gate == "AtD"
-    assert flagship.investment_type == "Change" and flagship.delivery_method == "AI / Agentic"
+    assert flagship.investment_type == "High impact" and flagship.delivery_method == "Agile"
     assert flagship.description.startswith("Internal RAG agent")
     assert flagship.blocker_note == "IRM: data-classification control open"
     assert db.get(Transition, "TR-0005").blocker_note is None
@@ -254,11 +254,12 @@ def test_flagship_gate_history_actions_evidence(db):
     assert [items[k].playbook_item_id for k in sorted(items)] == ["FW-006", "FW-012", "S45-015"]
     for key, ev in evidence.items():
         assert ev.submitted_by == items[key].owner_user_id
-        lens = items[key].playbook_item.lens
+        # CR-04 (A-119): seeded Validated evidence carries an Orion agent verdict, no human reviewer.
+        assert ev.reviewed_by is None
         if ev.status == "Accepted":
-            assert ev.reviewed_by == ("U14" if lens == "Compliance" else "U01")
+            assert ev.reviewed_at is not None and ev.review_note.startswith("Matches ")
         else:
-            assert ev.reviewed_by is None
+            assert ev.reviewed_at is None and ev.review_note is None
     assert evidence["EVD-003"].status == "Submitted"
 
 
@@ -293,8 +294,14 @@ def test_flagship_ocet(db):
     v1, v2 = estimate.versions
     assert (v1.version, v1.status) == (1, "Superseded")
     assert (v2.version, v2.status) == (2, "Inputs pending")
-    assert [ln.line_key for ln in v1.lines] == ["L1", "L2", "L3", "L4", "L5"]
-    assert [ln.line_key for ln in v2.lines] == ["L1", "L2", "L3", "L4", "L5", "L6"]
+    assert [ln.line_key for ln in v1.lines] == ["L1", "L2", "L3", "L4", "L5", "L7"]
+    assert [ln.line_key for ln in v2.lines] == ["L1", "L2", "L3", "L4", "L5", "L6", "L7"]
+    l7 = next(ln for ln in v2.lines if ln.line_key == "L7")
+    assert (l7.category, l7.is_saving, l7.support_cost_owner) == (
+        "Cost Take Out",
+        True,
+        "Mobility SOM",
+    )
     assert next(ln for ln in v1.lines if ln.line_key == "L2").year_overrides == {}
     l2 = next(ln for ln in v2.lines if ln.line_key == "L2")
     assert l2.year_overrides == {"2028": 30} and l2.override_reason

@@ -1,6 +1,9 @@
 [
   {
     "id": "FW-001",
+    "requires_evidence": true,
+    "key_deliverable": true,
+    "keywords": "project charter, IP, investment proposal, steerco",
     "source": "Operate Readiness Framework",
     "phase_window": "Before or at SG0",
     "gate": "SG0",
@@ -85,6 +88,9 @@
   },
   {
     "id": "FW-005",
+    "requires_evidence": true,
+    "key_deliverable": true,
+    "keywords": "SAD, HLD, high-level design, solution architecture document, solution overview",
     "source": "Operate Readiness Framework",
     "phase_window": "SG0-SG1",
     "gate": "SG2",
@@ -106,6 +112,9 @@
   },
   {
     "id": "FW-006",
+    "requires_evidence": true,
+    "key_deliverable": true,
+    "keywords": "architect sign-off, architecture review, walkthrough",
     "source": "Operate Readiness Framework",
     "phase_window": "SG0-SG2",
     "gate": "SG2",
@@ -127,6 +136,9 @@
   },
   {
     "id": "FW-007",
+    "requires_evidence": true,
+    "key_deliverable": true,
+    "keywords": "R&M cost, run and maintain, initial cost estimate",
     "source": "Operate Readiness Framework",
     "phase_window": "Before or at SG0",
     "gate": "SG0",
@@ -148,6 +160,9 @@
   },
   {
     "id": "FW-008",
+    "requires_evidence": true,
+    "key_deliverable": true,
+    "keywords": "OCET, operating cost estimate, R&M",
     "source": "Operate Readiness Framework",
     "phase_window": "SG0-SG2, SG4",
     "gate": "SG4_ATD",
@@ -232,6 +247,9 @@
   },
   {
     "id": "FW-012",
+    "requires_evidence": true,
+    "key_deliverable": true,
+    "keywords": "PIRA, impact assessment, IAQ, BIA, LRA",
     "source": "Operate Readiness Framework",
     "phase_window": "SG0-SG2",
     "gate": "SG2",
@@ -274,6 +292,9 @@
   },
   {
     "id": "FW-014",
+    "requires_evidence": true,
+    "key_deliverable": true,
+    "keywords": "IRM sign-off, ERS approval",
     "source": "Operate Readiness Framework",
     "phase_window": "SG2, SG4",
     "gate": "SG4_ATD",
@@ -337,6 +358,9 @@
   },
   {
     "id": "FW-017",
+    "requires_evidence": true,
+    "key_deliverable": true,
+    "keywords": "test strategy, test plan",
     "source": "Operate Readiness Framework",
     "phase_window": "SG2-SG3",
     "gate": "SG3",
@@ -421,6 +445,9 @@
   },
   {
     "id": "FW-021",
+    "requires_evidence": true,
+    "key_deliverable": true,
+    "keywords": "test results, test report",
     "source": "Operate Readiness Framework",
     "phase_window": "SG2-SG3",
     "gate": "SG3",
@@ -715,6 +742,9 @@
   },
   {
     "id": "FW-035",
+    "requires_evidence": true,
+    "key_deliverable": true,
+    "keywords": "support model, support flow",
     "source": "Operate Readiness Framework",
     "phase_window": "SG2-SG4",
     "gate": "SG4_ATD",

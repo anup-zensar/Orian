@@ -7,7 +7,7 @@ Every external system and every AI capability is a deterministic mock behind an 
 later without changing the screens or the business rules.
 
 > **Golden rule: Orion only drafts and proposes. A permitted person decides.** (BR-050)
-> Orion never changes a status, applicability, tier, evidence acceptance, condition, approval or gate decision.
+> Orion never changes a status, applicability, tier, condition, approval or gate decision, except evidence: the Orion agent validates or rejects submitted evidence automatically (client decision, review 2); a person decides everything else.
 > Every write is audited with an actor type: **Human**, **Workflow rule**, **Orion agent** or **System**.
 > Screens label output as "Orion agent" (AI badge) or "Workflow rule".
 
@@ -94,7 +94,7 @@ After changing a backend response model run `make openapi` or `scripts\gen-api.p
 | OR | Operate Readiness: getting a project ready to be run by operations |
 | OCET | The operating cost estimate (5-year run-and-maintain), approved by Planner then OLM |
 | AtD / AtO | Agreement to Deploy / Agreement to Operate: the two gate decisions |
-| SG0 to SG6 | The one gate model: SG0, SG2, SG3, SG4 (AtD), Hypercare, SG6 (AtO), Closure |
+| SG0 to SG6 | The one gate model: SG0, SG0–SG2, SG3, SG4 (AtD), SG5 (Hypercare), SG6 (AtO). Closure is not a gate: the project manager closes the project in ServiceNow |
 | IRM | Compliance approver (information risk); shown as "ERS focal", the client's name for the role |
 | OLM | Operations lead who approves OCET, support model, AtD and AtO |
 | Lens | Business, Technical or Compliance view of the checklist |
@@ -123,10 +123,10 @@ Sample transitions (one per stage and one per client portfolio, names from the c
 | Id | Name | Type · portfolio · region | Stage | What it shows |
 |---|---|---|---|---|
 | TR-0001 | Mobility Knowledge Agent | AI Transition · GCC | SG4 (AtD) | The flagship: full story (assessment, gaps, evidence, OCET, support model, AI playbook, approvals). |
-| TR-0005 | Fleet telematics integration | Standard Transition · Fleets · Americas | SG0-SG2 | Early stage: scope and design. |
+| TR-0005 | Fleet telematics integration | Standard Transition · Fleets · Americas | SG0–SG2 | Early stage: scope and design. |
 | TR-0003 | Charger monitoring platform | AI Transition · eMobility · Asia Pacific | SG3 | Build and test of a second AI solution (Red: 2 critical gaps; AI playbook, eval import). |
 | TR-0008 | Forecourt POS refresh | Other · Retail Site Systems · Asia Pacific | SG4 (AtD) | At risk: Red, 3 critical gaps, decision in 4 days. |
-| TR-0014 | Medallia VOC | Standard Transition · Global Marketing · Global | Hypercare | Live, in hypercare. |
+| TR-0014 | Medallia VOC | Standard Transition · Global Marketing · Global | SG5 (Hypercare) | Live, in hypercare. |
 | TR-0011 | Retail site circuit migration | Other · Telecoms · Europe & South Africa | SG6 (AtO) | Almost done: Green, ready to hand over to operations. |
 
 A role is not enough: a person must also be assigned to that role **on that transition** (`backend/app/access.py`, A-75).
@@ -197,7 +197,7 @@ Each live class already exists as a stub in `backend/app/services/live/`; its do
 | `AIService`, `SupportModelGenerator`, `TranscriptService` | Azure OpenAI / AI Foundry (chat, tool calling, multimodal), Teams or Stream transcripts, Azure AI Speech | Templates filled with real data, keyword intents, deterministic extraction. If the transition name or the Confluence URL contains the whole word "VOC" or "Medallia" (any case), it gives the Medallia VOC landscape; otherwise a generic one. | `AI_MODE`: `live` is accepted but logs a warning and uses the mock. Endpoint, key and deployment go in `AZURE_OPENAI_*`. |
 
 Rules and numbers always stay in `rules/`; AI only words them, and a live AI must fall back to the mock on any error.
-The PowerPoint export is real (python-pptx, 5 slides; the "PTIV ORB" template is still a placeholder).
+The PowerPoint export is real (python-pptx, 9 slides; the "PTIV ORB" template is still a placeholder).
 
 ---
 
@@ -222,7 +222,7 @@ The **Admin** page (Playbook admin only) has 8 sections in a menu on the left. A
 | Section | What an admin changes there |
 |---|---|
 | **Checklists & items** | The checklists and the items in them: title, gate, area, which tiers and project types they apply to. |
-| **Project types** | Add or edit a project type: which checklists it uses, whether it needs tiering, an AI profile or eval metrics, and which form fields are required. |
+| **Transition types** | Add or edit a transition type: which checklists it uses, whether it needs tiering, an AI profile or eval metrics, and which form fields are required. |
 | **Portfolios** | Add or edit a portfolio (mobility landscape category), its golden-set checklist and whether it needs sites. |
 | **Forms & dropdowns** | The labels, help text, order and visibility of the New transition form fields, extra custom fields, and the values in every dropdown list. |
 | **People & permissions** | Add or deactivate people, rename roles, and decide what each role may do (permission grid). |
@@ -230,7 +230,7 @@ The **Admin** page (Playbook admin only) has 8 sections in a menu on the left. A
 | **Messages** | The wording of Orion drafts, e-mails and Teams cards. |
 | **Demo controls** | Reset demo data, fast-forward the flagship, set today's date, link to the reminder engine, which runs from **Orion drafts** (only when `DEMO_MODE=true`). |
 
-The gate names, the three lenses (Business, Technical, Compliance) and the Orion guardrails stay fixed.
+The gate names, the three lenses (Business, Technical, Compliance) and the Orion guardrails stay fixed (the Orion agent validates or rejects submitted evidence automatically, client decision review 2; a person decides everything else).
 
 ---
 
@@ -247,7 +247,7 @@ Questions for the S&T team:
 7. Access for the real build: ServiceNow API, Confluence, SharePoint site, Orion shared mailbox (Graph), Azure OpenAI / Foundry, Teams app approval.
 
 Assumptions built into the demo (all configurable, details in PLAN.md section 5): the 72 Framework activities apply to every
-transition; lens per activity is a suggested mapping; one gate model (SG0, SG2, SG3, AtD, Hypercare, AtO, Closure);
+transition; lens per activity is a suggested mapping; one gate model (SG0, SG0–SG2, SG3, SG4 (AtD), SG5 (Hypercare), SG6 (AtO); Closure is not a gate: the project manager closes the project in ServiceNow);
 approval chains are OCET = Planner then OLM, AtD = OLM then IRM, AtO = IRM then OLM, support model = Architect then OLM;
 evidence lives in SharePoint (mocked); eval targets are the same for every tier; Orion is a Tier 2 agent.
 Still to confirm: whether regenerating the support model after it is Agreed should reopen the linked checklist items (today they stay Complete, A-70), Compliance items stay with the IRM (A-10),

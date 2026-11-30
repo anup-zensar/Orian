@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from app import access, clock
 from app.domain import audit, cfg
+from app.domain.evidence import validate_new_evidence
 from app.domain.ids import next_id
 from app.errors import BadRequest, Conflict, NotFound
 from app.models import (
@@ -597,7 +598,7 @@ def build_pptx(db: Session, support_model_id: int, user: User) -> PptxOut:
         transition_id=transition.id,
         transition_item_id=item.id if item else None,
         title=f"Support model - {central} (v{model.version}, PPT v{version})",
-        type="Generated",
+        type="Document",
         url=saved["url"],
         file_path=saved["path"],
         submitted_by=user.id,
@@ -605,6 +606,7 @@ def build_pptx(db: Session, support_model_id: int, user: User) -> PptxOut:
     )
     db.add(evidence)
     db.flush()
+    validate_new_evidence(db, evidence, item, transition, saved["filename"], len(content))
     model.pptx_version = version
     model.generated_pptx_path = saved["path"]
     model.evidence_id = evidence.id

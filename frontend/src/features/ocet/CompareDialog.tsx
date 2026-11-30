@@ -67,6 +67,14 @@ function Rows({ rows, label }: { rows: CompareRow[]; label: string }) {
         <tr key={`${label}-${r.key}`}>
           <td className={mergeClasses(s.td, s.left)}>
             {r.description || r.category}
+            {r.is_saving && (
+              <>
+                {' '}
+                <Badge appearance="tint" color="success" size="small">
+                  CTO
+                </Badge>
+              </>
+            )}
             {r.description && <Caption1 block>{r.category}</Caption1>}
           </td>
           <td className={s.td}>{fmtFull(r.from_total)}</td>
@@ -132,10 +140,16 @@ export function CompareDialog(props: {
             ) : d ? (
               <>
                 <p>
-                  Total {fmtFull(d.from_total)} to {fmtFull(d.to_total)} {d.currency}:{' '}
+                  Cost {fmtFull(d.from_total)} to {fmtFull(d.to_total)} {d.currency}:{' '}
                   <strong>
                     {fmtSigned(d.total_abs)} ({fmtPct(d.total_pct)})
                   </strong>
+                </p>
+                <p>
+                  CTO (cost take-out) {fmtFull(d.from_cto_total ?? 0)} to{' '}
+                  {fmtFull(d.to_cto_total ?? 0)}: <strong>{fmtSigned(d.cto_abs ?? 0)}</strong>
+                  {' · '}Net {fmtFull(d.from_net_total ?? 0)} to {fmtFull(d.to_net_total ?? 0)}:{' '}
+                  <strong>{fmtSigned(d.net_abs ?? 0)}</strong>
                 </p>
                 <div className={s.wrap}>
                   <table className={s.table}>

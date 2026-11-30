@@ -460,10 +460,6 @@ FIELD_ORDER = (
     "region",
     "market",
     "sites",
-    "audience",
-    "write_actions",
-    "sensitive_data",
-    "target_gate",
     "investment_type",
     "delivery_method",
     "description",
@@ -472,7 +468,6 @@ FIELD_ORDER = (
     "architect_user_id",
     "olm_user_id",
     "irm_user_id",
-    "next_decision_date",
 )
 FIELD_LABEL = {
     "servicenow_project_id": "Project ID",
@@ -480,10 +475,6 @@ FIELD_LABEL = {
     **{field: label for field, (_role, label) in ROLE_FIELDS.items()},
 }
 OPTION_FIELD_NAMES = (
-    "audience",
-    "write_actions",
-    "sensitive_data",
-    "target_gate",
     "investment_type",
     "delivery_method",
 )
@@ -521,7 +512,7 @@ def build_vocabulary(db: Session) -> dict[str, Any]:
     ``project_types`` [{name, requires_tiering, required, synonyms}] (``synonyms`` = the label and the
     synonyms typed by the Admin; ``required`` = the intake fields required for the type);
     ``portfolios`` [{name, requires_sites, synonyms}]; ``regions`` [str]; ``options``
-    {audience|write_actions|sensitive_data|target_gate|investment_type|delivery_method: [str]};
+    {investment_type|delivery_method: [str]};
     ``field_labels`` {field: label} (built-in and additional fields); ``custom_fields`` [{key, label,
     type}] (the additional intake fields); ``gates`` [{code, short, label}]
     ("AtD" = short); ``roles`` [{code, label}] and ``role_fields`` {"or_focal_user_id": "OR_FOCAL",
@@ -556,6 +547,7 @@ def build_vocabulary(db: Session) -> dict[str, Any]:
         "project_types": [
             {
                 "name": p.code,
+                "label": p.label,  # shown on the card (CR-04: "AI Transition", not the code)
                 "requires_tiering": p.requires_tiering,
                 "required": cfg.required_fields_for(db, p.code),
                 "synonyms": _synonyms(p.label, p.code, p.synonyms),
@@ -694,6 +686,9 @@ def _display(name: str, value: Any, vocab: dict[str, Any]) -> str | None:
         return _user_display(vocab, str(value))
     if name == "sites":
         return ", ".join(f"{r['site_id']} / {r['site_key']}" for r in value)
+    if name == "project_type":
+        label = next((p["label"] for p in vocab["project_types"] if p["name"] == value), None)
+        return label or str(value)
     return str(value)
 
 
@@ -838,8 +833,7 @@ def extract_transition_proposal(
        everything ServiceNow does not know. OR focal: if the writing user's role is OR_FOCAL and none
        was named, default to the user (source "context", state "inferred").
     4. Required for Create (``missing_fields``): name, project_type, portfolio, region, or_focal_user_id,
-       plus audience / write_actions / sensitive_data when the project type ``requires_tiering``, plus
-       ``sites`` when the portfolio ``requires_sites`` - the same rules as POST /transitions.
+       plus whatever the Admin required for the type, plus ``sites`` when the portfolio ``requires_sites`` - the same rules as POST /transitions.
     5. ``create_proposal(kind="create_transition", transition_id=None, title="Start transition: <name
        or 'new transition'>", payload=CreateTransitionPayload)`` and return the ``proposal`` message
        preceded by one ``text`` message ("I found N of M fields. Review the card, then click Open pre-filled form to open

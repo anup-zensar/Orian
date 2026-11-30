@@ -56,7 +56,8 @@ Decision gates (SG4_ATD, SG6_ATO)
 
 Verdict (:func:`evaluate_verdict`)
 ----------------------------------
-* ``Not ready``: any hard blocker for ``Approve with conditions`` exists (critical gap not under approved
+* ``Not ready``: a key deliverable due at the gate that is not done (A5, "Key deliverable missing:
+  <title>"; no condition covers it), any hard blocker for ``Approve with conditions`` exists (critical gap not under approved
   exception, uncovered open Compliance item (not at SG3), failed eval at SG4_ATD, AtO extras unmet,
   unconfirmed tier at SG0 for AI flavours).
 * ``Ready with conditions``: no hard blocker, but uncovered open Business/Technical items remain (they
@@ -91,6 +92,7 @@ class GateItemFact:
     linked_module: str | None = None  # OCET | SUPPORT_MODEL | None
     title: str = ""
     exception_ref: str | None = None  # EX-01 (pending or approved), for display
+    key_deliverable: bool = False  # A5: required to pass its own gate; no condition covers it
 
 
 @dataclass(frozen=True)
@@ -191,6 +193,7 @@ SG4_ATD = "SG4_ATD"
 SG6_ATO = "SG6_ATO"
 SG0 = "SG0"
 _EVAL_PREFIX = "Eval metric below target"
+KEY_MISSING_PREFIX = "Key deliverable missing"
 
 
 def _short(gate: str) -> str:
@@ -246,6 +249,26 @@ def _critical_facts(ctx: GateContext) -> list[GateItemFact]:
         ),
         key=lambda i: i.item_id,
     )
+
+
+def _key_missing_facts(ctx: GateContext) -> list[GateItemFact]:
+    """A5: key deliverables DUE AT this gate that are not done. No condition or exception covers
+    them; items carried from earlier gates follow the normal rules."""
+    return sorted(
+        (
+            i
+            for i in ctx.items
+            if i.key_deliverable
+            and i.due_gate == ctx.gate
+            and _in_scope(ctx, i)
+            and is_open_status(i.status)
+        ),
+        key=lambda i: i.item_id,
+    )
+
+
+def key_missing_reason(i: GateItemFact) -> str:
+    return f"{KEY_MISSING_PREFIX}: {i.title or i.item_id}"
 
 
 def _eval_blockers(ctx: GateContext) -> list[FailedEval]:
@@ -321,6 +344,7 @@ def _hard_reasons(ctx: GateContext) -> list[str]:
     tier = _tier_reason(ctx)
     if tier:
         reasons.append(tier)
+    reasons.extend(key_missing_reason(i) for i in _key_missing_facts(ctx))
     if ctx.gate == SG6_ATO:
         reasons.extend(_ato_reasons(ctx))
     if ctx.gate_type == "closure":
@@ -339,6 +363,7 @@ def evaluate_verdict(ctx: GateContext) -> VerdictResult:
     facts = _blocking_facts(ctx)
     evals = _eval_blockers(ctx)
     critical = _critical_facts(ctx)
+    key_missing = _key_missing_facts(ctx)
     hard_reasons = _hard_reasons(ctx)
 
     blocking = [_to_blocking(i) for i in facts]
@@ -385,7 +410,18 @@ def evaluate_verdict(ctx: GateContext) -> VerdictResult:
     return VerdictResult(
         verdict=verdict,
         blocking=blocking,
-        critical_gaps=[_to_blocking(i) for i in critical],
+        critical_gaps=[_to_blocking(i) for i in critical]
+        + [
+            BlockingItem(
+                item_id=i.item_id,
+                lens=i.lens,
+                status=i.status,
+                gap_severity=i.gap_severity,
+                reason=key_missing_reason(i),
+            )
+            for i in key_missing
+            if i.item_id not in {c.item_id for c in critical}
+        ],
         hard_reasons=hard_reasons,
         warnings=warnings,
     )
@@ -479,6 +515,7 @@ def validate_stage_review(
     tier = _tier_reason(ctx)
     if tier:
         reasons.append(tier)
+    reasons.extend(key_missing_reason(i) for i in _key_missing_facts(ctx))
     facts = _blocking_facts(ctx)
     if outcome == "Proceed":
         if facts:
@@ -541,6 +578,7 @@ def validate_decision(
         reasons.append(chain)
     if ctx.gate == SG6_ATO:
         reasons.extend(_ato_reasons(ctx))
+    reasons.extend(key_missing_reason(i) for i in _key_missing_facts(ctx))
     facts = _blocking_facts(ctx)
     reasons.extend(_compliance_reasons(facts))
     for i in _critical_facts(ctx):

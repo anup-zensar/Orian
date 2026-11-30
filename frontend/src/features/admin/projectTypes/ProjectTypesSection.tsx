@@ -46,7 +46,7 @@ const useStyles = makeStyles({
   bar: { display: 'flex', gap: tokens.spacingHorizontalM, alignItems: 'center', flexWrap: 'wrap' },
 });
 
-/** The side panel: edit one project type. Reports unsaved edits through `onDirty`. */
+/** The side panel: edit one transition type. Reports unsaved edits through `onDirty`. */
 function TypePanel(props: {
   type: ProjectTypeAdmin;
   checklists: ChecklistAdmin[];
@@ -87,7 +87,7 @@ function TypePanel(props: {
     );
 
   const lastActiveReason =
-    props.isLastActive && active ? 'At least one project type must stay active.' : null;
+    props.isLastActive && active ? 'At least one transition type must stay active.' : null;
 
   return (
     <SectionCard title={`Edit ${type.label}`}>
@@ -143,7 +143,7 @@ function TypePanel(props: {
   );
 }
 
-/** Admin section 2: the project types and what each one gets. */
+/** Admin section 2: the transition types and what each one gets. */
 export function ProjectTypesSection() {
   const s = useStyles();
   const types = useProjectTypesAdmin();
@@ -161,35 +161,35 @@ export function ProjectTypesSection() {
 
   const add = (
     <Button appearance="primary" onClick={() => guard(() => setAdding(true))}>
-      Add project type
+      Add transition type
     </Button>
   );
 
   return (
     <>
       <SectionIntro>
-        Change which checklists, switches and required fields each project type has, or add a new
-        project type. New transitions use it from now on; existing transitions are not touched.
+        Change which checklists, switches and required fields each transition type has, or add a new
+        transition type. New transitions use it from now on; existing transitions are not touched.
       </SectionIntro>
-      <SectionCard title="Project types" actions={add}>
+      <SectionCard title="Transition types" actions={add}>
         {types.isLoading || checklists.isLoading ? (
           <LoadingState rows={4} />
         ) : types.isError ? (
           <ErrorState error={types.error} onRetry={() => void types.refetch()} />
         ) : !rows.length || !selected ? (
-          <EmptyState message="No project types yet. Add the first one." />
+          <EmptyState message="No transition types yet. Add the first one." />
         ) : (
           <div className={s.layout}>
             <div className={s.table}>
-              <DataTable label="Project types table" stickyFirstColumn>
+              <DataTable label="Transition types table" stickyFirstColumn>
                 <Table
-                  aria-label="Project types"
+                  aria-label="Transition types"
                   size="small"
                   style={{ tableLayout: 'auto', minWidth: '100%' }}
                 >
                   <TableHeader>
                     <TableRow>
-                      <TableHeaderCell>Project type</TableHeaderCell>
+                      <TableHeaderCell>Transition type</TableHeaderCell>
                       <TableHeaderCell>Checklists</TableHeaderCell>
                       <TableHeaderCell>Switches</TableHeaderCell>
                       <TableHeaderCell>Used by</TableHeaderCell>

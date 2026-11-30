@@ -61,11 +61,29 @@ EDITABLE_STATUSES: tuple[str, ...] = ("Draft", "Inputs pending")
 # --------------------------------------------------------------------------- helpers
 
 
+def _saving_map(db: Session) -> dict[str, bool]:
+    """Category -> is_saving (CTO) as the admin has it NOW, retired options included, so a line
+    keeps its meaning when its category is switched off. Used at read time; the stored
+    ``OcetLine.is_saving`` is only the fallback for a category that no longer exists."""
+    return {
+        o.value: bool(o.meta.get("is_saving"))
+        for o in cfg.options(db, "ocet_categories", active_only=False)
+    }
+
+
 def _reference_ocet(db: Session) -> dict[str, Any]:
     """The OCET dropdowns as configured under Forms & dropdowns: categories (with their default
     growth %), pricing bases, currencies, and the default horizon in years."""
+    owners_all = cfg.options(db, "ocet_cost_owners", active_only=False)
     return {
         "categories": cfg.option_values(db, "ocet_categories"),
+        "cost_owners": cfg.option_values(db, "ocet_cost_owners"),
+        "saving_categories": [c for c, flag in _saving_map(db).items() if flag],
+        "our_owners": [o.value for o in owners_all if o.meta.get("is_ours")],
+        "our_label": next(
+            (o.label for o in owners_all if o.meta.get("is_ours") and o.active),
+            next((o.label for o in owners_all if o.meta.get("is_ours")), ""),
+        ),
         "pricing_basis": cfg.option_values(db, "ocet_pricing_basis"),
         "currencies": cfg.option_values(db, "ocet_currencies"),
         "default_horizon_years": cfg.thresholds(db)["default_horizon_years"],
@@ -83,7 +101,10 @@ def _person(db: Session, user_id: str | None) -> PersonRef | None:
     return PersonRef(id=user.id, name=user.name) if user else None
 
 
-def _inputs(lines: list[OcetLine]) -> list[rules.OcetLineInput]:
+def _inputs(
+    lines: list[OcetLine], saving: dict[str, bool] | None = None
+) -> list[rules.OcetLineInput]:
+    saving = saving or {}
     return [
         rules.OcetLineInput(
             line_key=ln.line_key,
@@ -92,14 +113,30 @@ def _inputs(lines: list[OcetLine]) -> list[rules.OcetLineInput]:
             growth_pct=ln.growth_pct or 0.0,
             year_overrides=dict(ln.year_overrides or {}),
             description=ln.description or "",
+            support_cost_owner=ln.support_cost_owner or "",
+            is_saving=saving.get(ln.category, bool(ln.is_saving)),
         )
         for ln in lines
     ]
 
 
-def _project(version: OcetVersion) -> rules.Projection:
+def _project(
+    db: Session, version: OcetVersion, our_owners: tuple[str, ...] | None = None
+) -> rules.Projection:
     est = version.estimate
-    return rules.project_version(_inputs(list(version.lines)), est.start_year, est.horizon_years)
+    if our_owners is None:
+        our_owners = tuple(_reference_ocet(db)["our_owners"])
+    return rules.project_version(
+        _inputs(list(version.lines), _saving_map(db)),
+        est.start_year,
+        est.horizon_years,
+        our_owners,
+    )
+
+
+def _submit_blockers(db: Session, version: OcetVersion) -> list[str]:
+    """Workflow rule: no CTO line with an amount, no submit (rules.ocet.submit_blockers)."""
+    return rules.submit_blockers(_inputs(list(version.lines), _saving_map(db)))
 
 
 def _previous_version(version: OcetVersion) -> OcetVersion | None:
@@ -161,6 +198,7 @@ def _variance_rows(rows: list[rules.VarianceRow]) -> list[VarianceRowOut]:
             abs_change=r.abs_change,
             pct_change=r.pct_change,
             status=r.status,  # type: ignore[arg-type]
+            is_saving=r.is_saving,
         )
         for r in rows
     ]
@@ -170,9 +208,9 @@ def _missing_reasons(version: OcetVersion) -> list[str]:
     return [f"{_label(ln)}: base amount missing" for ln in version.lines if ln.base_amount is None]
 
 
-def _variance_of(version: OcetVersion, proj: rules.Projection) -> rules.Variance:
+def _variance_of(db: Session, version: OcetVersion, proj: rules.Projection) -> rules.Variance:
     previous = _previous_version(version)
-    return rules.variance(_project(previous) if previous else None, proj)
+    return rules.variance(_project(db, previous) if previous else None, proj)
 
 
 def _subject_label(version: OcetVersion, proj: rules.Projection, var: rules.Variance) -> str:
@@ -181,6 +219,11 @@ def _subject_label(version: OcetVersion, proj: rules.Projection, var: rules.Vari
         f"OCET v{version.version} · {est.horizon_years}-year total "
         f"{rules.format_total_label(proj.total)} {est.currency}"
     )
+    if proj.cto_total:
+        text += (
+            f" · CTO {rules.format_total_label(proj.cto_total)}"
+            f" · net {rules.format_total_label(proj.net_total)}"
+        )
     if _previous_version(version) is not None and var.total_pct is not None:
         text += f" ({var.total_pct:+.1f}% vs v{version.version - 1})"
     return text
@@ -200,6 +243,7 @@ def _diff_for_ai(
                 "description": row.description,
                 "abs_change": row.abs_change,
                 "status": row.status,
+                "is_saving": row.is_saving,
                 "growth_pct": line.growth_pct if line else 0.0,
                 "year_overrides": dict(line.year_overrides or {}) if line else {},
                 "override_reason": line.override_reason if line else None,
@@ -241,7 +285,7 @@ def _version_out(db: Session, version: OcetVersion) -> OcetVersionOut:
         created_at=version.created_at,
         submitted_at=version.submitted_at,
         approval_request_id=version.approval_request_id,
-        total=_project(version).total,
+        total=_project(db, version).total,
     )
 
 
@@ -272,8 +316,8 @@ def build_version_out(db: Session, version: OcetVersion, user: User) -> OcetOut:
     """Same as get_ocet_view but for an arbitrary version (used after mutations)."""
     est = version.estimate
     ref = _reference_ocet(db)
-    proj = _project(version)
-    var = _variance_of(version, proj)
+    proj = _project(db, version, tuple(ref["our_owners"]))
+    var = _variance_of(db, version, proj)
     previous = _previous_version(version)
     status = effective_status(db, version)
     now = clock.now()
@@ -293,6 +337,8 @@ def build_version_out(db: Session, version: OcetVersion, user: User) -> OcetOut:
         if not version.lines:
             submit_reasons.append("Add at least one cost line before submitting")
         submit_reasons.extend(_missing_reasons(version))
+        if version.lines:
+            submit_reasons.extend(_submit_blockers(db, version))
     can_submit = can_edit and status == "Draft" and not submit_reasons
 
     lines_out: list[OcetLineOut] = []
@@ -305,6 +351,9 @@ def build_version_out(db: Session, version: OcetVersion, user: User) -> OcetOut:
                 id=line.id,
                 line_key=line.line_key,
                 category=line.category,
+                application=line.application or "",
+                support_cost_owner=line.support_cost_owner or "",
+                is_saving=lp.is_saving,
                 description=line.description or "",
                 vendor=line.vendor or "",
                 pricing_basis=line.pricing_basis,
@@ -355,11 +404,20 @@ def build_version_out(db: Session, version: OcetVersion, user: User) -> OcetOut:
         ],
         grand_total_by_year=_yearly(proj.grand_total_by_year),
         total=proj.total,
+        our_cost_label=ref["our_label"],
+        our_cost_by_year=_yearly(proj.our_cost_by_year),
+        our_cost_total=proj.our_cost_total,
+        cto_by_year=_yearly(proj.cto_by_year),
+        cto_total=proj.cto_total,
+        net_by_year=_yearly(proj.net_by_year),
+        net_total=proj.net_total,
         total_label=rules.format_total_label(proj.total),
         variance=VarianceOut(
             previous_version=previous.version if previous else None,
             total_abs=var.total_abs,
             total_pct=var.total_pct,
+            cto_abs=var.cto_abs,
+            net_abs=var.net_abs,
             by_category=_variance_rows(var.by_category),
             by_line=_variance_rows(var.by_line),
         ),
@@ -369,6 +427,8 @@ def build_version_out(db: Session, version: OcetVersion, user: User) -> OcetOut:
         pricing_bases=list(ref.get("pricing_basis", [])),
         currencies=list(ref.get("currencies", [])),
         default_growth_pct={k: float(v) for k, v in (ref.get("default_growth_pct") or {}).items()},
+        cost_owners=list(ref.get("cost_owners", [])),
+        saving_categories=list(ref.get("saving_categories", [])),
     )
 
 
@@ -428,6 +488,9 @@ def _line_snapshot(version: OcetVersion) -> list[dict[str, Any]]:
         {
             "line_key": ln.line_key,
             "category": ln.category,
+            "application": ln.application,
+            "support_cost_owner": ln.support_cost_owner,
+            "is_saving": ln.is_saving,
             "base_amount": ln.base_amount,
             "growth_pct": ln.growth_pct,
             "year_overrides": dict(ln.year_overrides or {}),
@@ -452,6 +515,10 @@ def _validate_line(
         kept and kept.category == line.category
     ):
         errors.append(f"{tag}: unknown category '{line.category}'")
+    if line.support_cost_owner not in ref.get("cost_owners", []) and not (
+        kept and kept.support_cost_owner == line.support_cost_owner
+    ):
+        errors.append(f"{tag}: unknown support cost owner '{line.support_cost_owner}'")
     if line.pricing_basis not in ref.get("pricing_basis", []) and not (
         kept and kept.pricing_basis == line.pricing_basis
     ):
@@ -496,6 +563,11 @@ def save_lines(db: Session, version: OcetVersion, payload: OcetSaveIn, user: Use
     default_basis = cfg.thresholds(db)["default_pricing_basis"]
     for position, line in enumerate(payload.lines, start=1):
         line.pricing_basis = line.pricing_basis or default_basis
+        line.support_cost_owner = line.support_cost_owner or (
+            by_id[line.id].support_cost_owner
+            if line.id in by_id
+            else (ref["cost_owners"] or ["Project"])[0]
+        )
         errors.extend(_validate_line(line, ref, years, position, by_id.get(line.id)))
         if line.id is not None and line.id not in by_id:
             errors.append(f"Line {position}: id {line.id} does not belong to v{version.version}")
@@ -540,6 +612,9 @@ def save_lines(db: Session, version: OcetVersion, payload: OcetSaveIn, user: Use
             row.line_key = line.line_key
         previous_status = None if is_new else row.input_status
         row.category = line.category
+        row.is_saving = bool(cfg.option_meta(db, "ocet_categories", line.category).get("is_saving"))
+        row.application = line.application.strip()
+        row.support_cost_owner = line.support_cost_owner
         row.description = line.description
         row.vendor = line.vendor
         row.pricing_basis = line.pricing_basis
@@ -600,13 +675,15 @@ def submit_version(db: Session, version: OcetVersion, user: User) -> OcetVersion
     if not version.lines:
         reasons.append("Add at least one cost line before submitting")
     reasons.extend(_missing_reasons(version))
+    if version.lines:
+        reasons.extend(_submit_blockers(db, version))
     if reasons:
         raise Conflict("OCET cannot be submitted", list(dict.fromkeys(reasons)))
 
     est = version.estimate
     transition = _transition(db, est.transition_id)
-    proj = _project(version)
-    var = _variance_of(version, proj)
+    proj = _project(db, version)
+    var = _variance_of(db, version, proj)
     request = approvals.create_approval_request(
         db,
         type="OCET",
@@ -683,6 +760,9 @@ def create_new_version(db: Session, transition_id: str, user: User) -> OcetVersi
             OcetLine(
                 line_key=line.line_key,
                 category=line.category,
+                application=line.application,
+                support_cost_owner=line.support_cost_owner,
+                is_saving=line.is_saving,
                 description=line.description,
                 vendor=line.vendor,
                 pricing_basis=line.pricing_basis,
@@ -811,7 +891,7 @@ def compare_versions(
             "Versions are not comparable", ["The versions belong to different estimates"]
         )
     est = new.estimate
-    p_old, p_new = _project(old), _project(new)
+    p_old, p_new = _project(db, old), _project(db, new)
     var = rules.variance(p_old, p_new)
     old_lines = {p.line_key: p for p in p_old.lines}
     new_lines = {p.line_key: p for p in p_new.lines}
@@ -835,6 +915,7 @@ def compare_versions(
                     abs_change=r.abs_change,
                     pct_change=r.pct_change,
                     status=r.status,  # type: ignore[arg-type]
+                    is_saving=r.is_saving,
                     from_yearly=_yearly(f) if f else [],
                     to_yearly=_yearly(t) if t else [],
                 )
@@ -861,6 +942,12 @@ def compare_versions(
         to_total=p_new.total,
         total_abs=var.total_abs,
         total_pct=var.total_pct,
+        from_cto_total=p_old.cto_total,
+        to_cto_total=p_new.cto_total,
+        cto_abs=var.cto_abs,
+        from_net_total=p_old.net_total,
+        to_net_total=p_new.net_total,
+        net_abs=var.net_abs,
     )
 
 
@@ -932,9 +1019,9 @@ def on_ocet_chain_completed(db: Session, request: ApprovalRequest) -> None:
 def _card_data(db: Session, request: ApprovalRequest) -> dict[str, Any]:
     version = _version_of_request(db, request)
     if version is None:
-        return {}
-    proj = _project(version)
-    var = _variance_of(version, proj)
+        return {"cto_total": "", "net_total": ""}
+    proj = _project(db, version)
+    var = _variance_of(db, version, proj)
     previous = _previous_version(version)
     if previous is not None and var.total_pct is not None:
         variance_text = f"{var.total_pct:+.1f}% vs v{previous.version}"
@@ -944,6 +1031,8 @@ def _card_data(db: Session, request: ApprovalRequest) -> dict[str, Any]:
     return {
         "version": f"v{version.version}",
         "total_5y": rules.format_total_label(proj.total),
+        "cto_total": rules.format_total_label(proj.cto_total),
+        "net_total": rules.format_total_label(proj.net_total),
         "currency": version.estimate.currency,
         "variance_text": variance_text,
         "top_categories": [

@@ -1009,7 +1009,7 @@
           "tiering"
         ],
         "summary": "Propose Transition Tier",
-        "description": "OR focal proposes the tier. The server computes the proposal (BR-011) from the transition's\naudience / write_actions / sensitive_data and ``body.answers``; client-supplied tiers are not\naccepted.\n\n403 without PROPOSE_TIER; 404 unknown id; 409 \"Tiering applies to AI project types only\" when the\nproject type does not require tiering; 409 \"Tier already confirmed – IRM must change it\" when the\ntier is already Confirmed (the OR focal may not overwrite a confirmed tier).\nUpserts TierAssessment (answers, proposed_tier, rationale, proposed_by = user), sets\nTransition.risk_tier = proposed and tier_status \"Proposed\". If the assessment is already launched\nre-assemble (BR-010 step 7) with the new proposed tier and put counts in ``reassembly``.\nAudit Human \"Tier proposed\".",
+        "description": "OR focal proposes the tier. The server computes the proposal (BR-011) from the transition's\naudience / write_actions / sensitive_data and ``body.answers``; client-supplied tiers are not\naccepted.\n\n403 without PROPOSE_TIER; 404 unknown id; 409 \"Tiering applies to AI transition types only\" when the\nproject type does not require tiering; 409 \"Tier already confirmed – IRM must change it\" when the\ntier is already Confirmed (the OR focal may not overwrite a confirmed tier).\nUpserts TierAssessment (answers, proposed_tier, rationale, proposed_by = user), sets\nTransition.risk_tier = proposed and tier_status \"Proposed\". If the assessment is already launched\nre-assemble (BR-010 step 7) with the new proposed tier and put counts in ``reassembly``.\nAudit Human \"Tier proposed\".",
         "operationId": "propose_transition_tier_api_v1_transitions__transition_id__tier_put",
         "parameters": [
           {
@@ -1918,7 +1918,7 @@
           "evidence"
         ],
         "summary": "Add Evidence",
-        "description": "Upload a file, add a link or record an email sign-off (multipart form; spec 8.7 d, 10.5).\n\n* 403 without ``Perm.MANAGE_EVIDENCE``; 404 unknown transition or ``item_id`` not a TransitionItem of\n  this transition.\n* 422: ``Document``/``Recording`` need a file (or url); ``Link`` needs ``url``; ``Email sign-off`` needs\n  ``text``; ``Generated`` is system-only and is rejected here.\n* A file is saved through ``DocumentStore.save(transition_id, filename, bytes)``; ``url`` of the record\n  becomes the fake SharePoint URL it returns and ``file_path`` the storage path. Links store ``url``\n  as given (no file, ``has_file`` false).\n* Creates Evidence ``EVD-nnn`` (``next_id``) with status \"Submitted\", ``submitted_by`` = user and one\n  AuditEvent (entity \"Evidence\", action \"created\", Human). Returns 201 with ``EvidenceOut``.",
+        "description": "Upload a file, add a link or record an email sign-off (multipart form; spec 8.7 d, 10.5).\n\n* 403 without ``Perm.MANAGE_EVIDENCE``; 404 unknown transition or ``item_id`` not a TransitionItem of\n  this transition.\n* 422: ``Document``/``Recording``/``Image`` need a file (``Document`` also accepts a url); ``Link``\n  needs ``url``; ``Email sign-off`` needs ``text``; system-only types are rejected here.\n* A file is saved through ``DocumentStore.save(transition_id, filename, bytes)``; ``url`` of the record\n  becomes the fake SharePoint URL it returns and ``file_path`` the storage path. Links store ``url``\n  as given (no file, ``has_file`` false).\n* Creates Evidence ``EVD-nnn`` (``next_id``), ``submitted_by`` = user and an AuditEvent (action\n  \"created\", Human); then the Orion agent validates it at once: status Accepted (\"Validated\") or\n  Rejected with the reason in ``review_note`` (AuditEvent \"validated\"/\"rejected\", Orion agent; the\n  submitter is notified of a rejection). Returns 201 with ``EvidenceOut``.",
         "operationId": "add_evidence_api_v1_transitions__transition_id__evidence_post",
         "parameters": [
           {
@@ -1981,13 +1981,72 @@
         }
       }
     },
+    "/api/v1/evidence/{evidence_id}/validate": {
+      "post": {
+        "tags": [
+          "evidence"
+        ],
+        "summary": "Validate Evidence",
+        "description": "Run the Orion check again for a Submitted row (Orion agent; audit \"validated\"/\"rejected\").\nNeeds ``Perm.MANAGE_EVIDENCE`` on the transition. 404 unknown evidence, 409 when it is already\nValidated or Rejected (submit again instead).",
+        "operationId": "validate_evidence_api_v1_evidence__evidence_id__validate_post",
+        "parameters": [
+          {
+            "name": "evidence_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Evidence Id"
+            }
+          },
+          {
+            "name": "X-Demo-User",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Demo-User"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvidenceOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/evidence/{evidence_id}/review": {
       "post": {
         "tags": [
           "evidence"
         ],
         "summary": "Review Evidence",
-        "description": "Accept or Reject evidence (spec 8.7 d). The required permission depends on the linked item's\nlens: OR focal (``Perm.REVIEW_EVIDENCE_BT``) for Business/Technical items and evidence without an item,\nIRM (``Perm.REVIEW_EVIDENCE_C``) for Compliance items.\n\n* 404 unknown evidence. 403 with the matching ``DENIAL_REASONS`` text.\n* 422 when ``decision`` is Reject and ``note`` is blank (\"Rejection needs a note\").\n* Sets status Accepted/Rejected, ``reviewed_by``, ``reviewed_at`` (clock.now()), ``review_note``;\n  one AuditEvent (entity \"Evidence\", action \"accepted\"/\"rejected\", before/after status, Human).",
+        "description": "API-only override (no screen uses it): the Orion agent validates evidence on upload. The required permission depends on the linked item's\nlens: OR focal (``Perm.REVIEW_EVIDENCE_BT``) for Business/Technical items and evidence without an item,\nIRM (``Perm.REVIEW_EVIDENCE_C``) for Compliance items.\n\n* 404 unknown evidence. 403 with the matching ``DENIAL_REASONS`` text.\n* 422 when ``decision`` is Reject and ``note`` is blank (\"Rejection needs a note\").\n* Sets status Accepted/Rejected, ``reviewed_by``, ``reviewed_at`` (clock.now()), ``review_note``;\n  one AuditEvent (entity \"Evidence\", action \"accepted\"/\"rejected\", before/after status, Human).",
         "operationId": "review_evidence_api_v1_evidence__evidence_id__review_post",
         "parameters": [
           {
@@ -5192,7 +5251,7 @@
           "support-models"
         ],
         "summary": "Generate Pptx",
-        "description": "Build the 5-slide .pptx (python-pptx, spec 10.6.2), store it as Evidence type \"Generated\"\nlinked to FW-035 and return the download path (/evidence/<id>/download).\n\n403 without permission; 404 unknown id; 409 when there is no landscape. Any status allowed;\neach call is a new version (new Evidence row). Audited.",
+        "description": "Build the 9-slide .pptx (python-pptx, spec 10.6.2), store it as Evidence type \"Document\"\nlinked to FW-035 and return the download path (/evidence/<id>/download).\n\n403 without permission; 404 unknown id; 409 when there is no landscape. Any status allowed;\neach call is a new version (new Evidence row). Audited.",
         "operationId": "generate_pptx_api_v1_support_models__support_model_id__pptx_post",
         "parameters": [
           {
@@ -14784,6 +14843,11 @@
             ],
             "title": "Status"
           },
+          "is_saving": {
+            "type": "boolean",
+            "title": "Is Saving",
+            "default": false
+          },
           "from_yearly": {
             "items": {
               "$ref": "#/components/schemas/YearAmount"
@@ -16097,6 +16161,24 @@
         "title": "EnumsOut",
         "description": "Small vocabularies used by forms and filters."
       },
+      "EnvironmentIO": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "title": "Name",
+            "default": ""
+          },
+          "url": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Url",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "title": "EnvironmentIO"
+      },
       "ErrorOut": {
         "properties": {
           "detail": {
@@ -16944,6 +17026,10 @@
             ],
             "title": "Review Note"
           },
+          "validated_by_orion": {
+            "type": "boolean",
+            "title": "Validated By Orion"
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -16982,6 +17068,7 @@
           "reviewed_by",
           "reviewed_at",
           "review_note",
+          "validated_by_orion",
           "created_at",
           "can_review",
           "review_denied_reason"
@@ -17470,6 +17557,31 @@
           "rules"
         ],
         "title": "FlavourRulesOut"
+      },
+      "FlowStepIO": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Title",
+            "default": ""
+          },
+          "owner": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Owner",
+            "default": ""
+          },
+          "detail": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Detail",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "title": "FlowStepIO",
+        "description": "One step of an incident or user-access flow. ``owner`` is the lane (who does it)."
       },
       "FormField": {
         "properties": {
@@ -19924,6 +20036,32 @@
             ],
             "title": "Linked Module"
           },
+          "requires_evidence": {
+            "type": "boolean",
+            "title": "Requires Evidence"
+          },
+          "key_deliverable": {
+            "type": "boolean",
+            "title": "Key Deliverable"
+          },
+          "keywords": {
+            "type": "string",
+            "title": "Keywords"
+          },
+          "depends_on": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Depends On"
+          },
+          "blocked_by": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Blocked By"
+          },
           "evidence_count": {
             "type": "integer",
             "title": "Evidence Count"
@@ -20029,6 +20167,11 @@
           "note",
           "owner",
           "linked_module",
+          "requires_evidence",
+          "key_deliverable",
+          "keywords",
+          "depends_on",
+          "blocked_by",
           "evidence_count",
           "open_condition_id",
           "exception_ref",
@@ -20147,6 +20290,23 @@
               }
             ],
             "description": "Required when status is 'Compliant with conditions'"
+          },
+          "depends_on": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "maxLength": 20
+                },
+                "type": "array",
+                "maxItems": 50
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Depends On",
+            "description": "Playbook ids of the items that must be done first (OR focal / IRM)"
           }
         },
         "type": "object",
@@ -20285,6 +20445,93 @@
             "maxItems": 30,
             "title": "Sources",
             "default": []
+          },
+          "support_mode": {
+            "type": "string",
+            "enum": [
+              "components",
+              "third_party"
+            ],
+            "title": "Support Mode",
+            "default": "components"
+          },
+          "third_party": {
+            "$ref": "#/components/schemas/ThirdPartyIO",
+            "default": {
+              "name": "",
+              "contact": ""
+            }
+          },
+          "incident_flow": {
+            "items": {
+              "$ref": "#/components/schemas/FlowStepIO"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Incident Flow",
+            "default": []
+          },
+          "routing": {
+            "items": {
+              "$ref": "#/components/schemas/RoutingIO"
+            },
+            "type": "array",
+            "maxItems": 30,
+            "title": "Routing",
+            "default": []
+          },
+          "ticket_fields": {
+            "items": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "type": "array",
+            "maxItems": 30,
+            "title": "Ticket Fields",
+            "default": []
+          },
+          "uam_flow": {
+            "items": {
+              "$ref": "#/components/schemas/FlowStepIO"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Uam Flow",
+            "default": []
+          },
+          "environments": {
+            "items": {
+              "$ref": "#/components/schemas/EnvironmentIO"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Environments",
+            "default": []
+          },
+          "proactive_alerts": {
+            "items": {
+              "type": "string",
+              "maxLength": 1000
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Proactive Alerts",
+            "default": []
+          },
+          "solution_overview": {
+            "type": "string",
+            "maxLength": 3000,
+            "title": "Solution Overview",
+            "default": ""
+          },
+          "support_scenarios": {
+            "items": {
+              "$ref": "#/components/schemas/ScenarioIO"
+            },
+            "type": "array",
+            "maxItems": 40,
+            "title": "Support Scenarios",
+            "default": []
           }
         },
         "type": "object",
@@ -20372,6 +20619,93 @@
             "type": "array",
             "maxItems": 30,
             "title": "Sources",
+            "default": []
+          },
+          "support_mode": {
+            "type": "string",
+            "enum": [
+              "components",
+              "third_party"
+            ],
+            "title": "Support Mode",
+            "default": "components"
+          },
+          "third_party": {
+            "$ref": "#/components/schemas/ThirdPartyIO",
+            "default": {
+              "name": "",
+              "contact": ""
+            }
+          },
+          "incident_flow": {
+            "items": {
+              "$ref": "#/components/schemas/FlowStepIO"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Incident Flow",
+            "default": []
+          },
+          "routing": {
+            "items": {
+              "$ref": "#/components/schemas/RoutingIO"
+            },
+            "type": "array",
+            "maxItems": 30,
+            "title": "Routing",
+            "default": []
+          },
+          "ticket_fields": {
+            "items": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "type": "array",
+            "maxItems": 30,
+            "title": "Ticket Fields",
+            "default": []
+          },
+          "uam_flow": {
+            "items": {
+              "$ref": "#/components/schemas/FlowStepIO"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Uam Flow",
+            "default": []
+          },
+          "environments": {
+            "items": {
+              "$ref": "#/components/schemas/EnvironmentIO"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Environments",
+            "default": []
+          },
+          "proactive_alerts": {
+            "items": {
+              "type": "string",
+              "maxLength": 1000
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Proactive Alerts",
+            "default": []
+          },
+          "solution_overview": {
+            "type": "string",
+            "maxLength": 3000,
+            "title": "Solution Overview",
+            "default": ""
+          },
+          "support_scenarios": {
+            "items": {
+              "$ref": "#/components/schemas/ScenarioIO"
+            },
+            "type": "array",
+            "maxItems": 40,
+            "title": "Support Scenarios",
             "default": []
           }
         },
@@ -21161,6 +21495,36 @@
               }
             ],
             "title": "Total Pct"
+          },
+          "from_cto_total": {
+            "type": "number",
+            "title": "From Cto Total",
+            "default": 0.0
+          },
+          "to_cto_total": {
+            "type": "number",
+            "title": "To Cto Total",
+            "default": 0.0
+          },
+          "cto_abs": {
+            "type": "number",
+            "title": "Cto Abs",
+            "default": 0.0
+          },
+          "from_net_total": {
+            "type": "number",
+            "title": "From Net Total",
+            "default": 0.0
+          },
+          "to_net_total": {
+            "type": "number",
+            "title": "To Net Total",
+            "default": 0.0
+          },
+          "net_abs": {
+            "type": "number",
+            "title": "Net Abs",
+            "default": 0.0
           }
         },
         "type": "object",
@@ -21368,6 +21732,23 @@
             "type": "string",
             "title": "Category"
           },
+          "application": {
+            "type": "string",
+            "maxLength": 120,
+            "title": "Application",
+            "default": ""
+          },
+          "support_cost_owner": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Support Cost Owner"
+          },
           "description": {
             "type": "string",
             "maxLength": 2000,
@@ -21476,6 +21857,21 @@
           "category": {
             "type": "string",
             "title": "Category"
+          },
+          "application": {
+            "type": "string",
+            "title": "Application",
+            "default": ""
+          },
+          "support_cost_owner": {
+            "type": "string",
+            "title": "Support Cost Owner",
+            "default": ""
+          },
+          "is_saving": {
+            "type": "boolean",
+            "title": "Is Saving",
+            "default": false
           },
           "description": {
             "type": "string",
@@ -21646,6 +22042,50 @@
             "type": "number",
             "title": "Total"
           },
+          "our_cost_label": {
+            "type": "string",
+            "title": "Our Cost Label",
+            "default": ""
+          },
+          "our_cost_by_year": {
+            "items": {
+              "$ref": "#/components/schemas/YearAmount"
+            },
+            "type": "array",
+            "title": "Our Cost By Year",
+            "default": []
+          },
+          "our_cost_total": {
+            "type": "number",
+            "title": "Our Cost Total",
+            "default": 0.0
+          },
+          "cto_by_year": {
+            "items": {
+              "$ref": "#/components/schemas/YearAmount"
+            },
+            "type": "array",
+            "title": "Cto By Year",
+            "default": []
+          },
+          "cto_total": {
+            "type": "number",
+            "title": "Cto Total",
+            "default": 0.0
+          },
+          "net_by_year": {
+            "items": {
+              "$ref": "#/components/schemas/YearAmount"
+            },
+            "type": "array",
+            "title": "Net By Year",
+            "default": []
+          },
+          "net_total": {
+            "type": "number",
+            "title": "Net Total",
+            "default": 0.0
+          },
           "total_label": {
             "type": "string",
             "title": "Total Label"
@@ -21712,6 +22152,22 @@
             "type": "object",
             "title": "Default Growth Pct",
             "default": {}
+          },
+          "cost_owners": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Cost Owners",
+            "default": []
+          },
+          "saving_categories": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Saving Categories",
+            "default": []
           }
         },
         "type": "object",
@@ -22781,6 +23237,21 @@
             ],
             "title": "Linked Module"
           },
+          "requires_evidence": {
+            "type": "boolean",
+            "title": "Requires Evidence",
+            "default": false
+          },
+          "key_deliverable": {
+            "type": "boolean",
+            "title": "Key Deliverable",
+            "default": false
+          },
+          "keywords": {
+            "type": "string",
+            "title": "Keywords",
+            "default": ""
+          },
           "notice": {
             "type": "string",
             "title": "Notice",
@@ -22951,6 +23422,22 @@
               }
             ],
             "title": "Linked Module"
+          },
+          "requires_evidence": {
+            "type": "boolean",
+            "title": "Requires Evidence",
+            "default": false
+          },
+          "key_deliverable": {
+            "type": "boolean",
+            "title": "Key Deliverable",
+            "default": false
+          },
+          "keywords": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Keywords",
+            "default": ""
           }
         },
         "type": "object",
@@ -23008,6 +23495,40 @@
             "type": "boolean",
             "title": "Active",
             "default": true
+          },
+          "requires_evidence": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requires Evidence"
+          },
+          "key_deliverable": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key Deliverable"
+          },
+          "keywords": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Keywords"
           }
         },
         "type": "object",
@@ -25288,6 +25809,49 @@
         ],
         "title": "RolesOut"
       },
+      "RoutingIO": {
+        "properties": {
+          "issue_type": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Issue Type",
+            "default": ""
+          },
+          "team": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Team",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "title": "RoutingIO"
+      },
+      "ScenarioIO": {
+        "properties": {
+          "scenario": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Scenario",
+            "default": ""
+          },
+          "team": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Team",
+            "default": ""
+          },
+          "contact": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Contact",
+            "default": "To be confirmed with the team"
+          }
+        },
+        "type": "object",
+        "title": "ScenarioIO",
+        "description": "Support scenario: what breaks, which team supports it, who to contact (a suggestion)."
+      },
       "ScopeCountsOut": {
         "properties": {
           "framework": {
@@ -25557,7 +26121,7 @@
             "type": "string",
             "title": "Name"
           },
-          "project_type": {
+          "servicenow_project_type": {
             "anyOf": [
               {
                 "type": "string"
@@ -25566,7 +26130,7 @@
                 "type": "null"
               }
             ],
-            "title": "Project Type"
+            "title": "Servicenow Project Type"
           },
           "investment_type": {
             "anyOf": [
@@ -26133,6 +26697,24 @@
           "text"
         ],
         "title": "TextMessage"
+      },
+      "ThirdPartyIO": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Name",
+            "default": ""
+          },
+          "contact": {
+            "type": "string",
+            "maxLength": 300,
+            "title": "Contact",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "title": "ThirdPartyIO"
       },
       "ThresholdsDoc": {
         "properties": {
@@ -28534,6 +29116,16 @@
             ],
             "title": "Total Pct"
           },
+          "cto_abs": {
+            "type": "number",
+            "title": "Cto Abs",
+            "default": 0.0
+          },
+          "net_abs": {
+            "type": "number",
+            "title": "Net Abs",
+            "default": 0.0
+          },
           "by_category": {
             "items": {
               "$ref": "#/components/schemas/VarianceRowOut"
@@ -28605,6 +29197,11 @@
               "same"
             ],
             "title": "Status"
+          },
+          "is_saving": {
+            "type": "boolean",
+            "title": "Is Saving",
+            "default": false
           }
         },
         "type": "object",

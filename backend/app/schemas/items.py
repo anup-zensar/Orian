@@ -82,6 +82,11 @@ class ItemOut(BaseModel):
     note: str
     owner: PersonRef | None
     linked_module: str | None  # OCET | SUPPORT_MODEL
+    requires_evidence: bool  # A3: needs validated evidence before it can be completed
+    key_deliverable: bool  # A5: required to pass its gate, never N/A
+    keywords: str  # comma-separated search words
+    depends_on: list[str]  # A4: playbook ids of prerequisites in this transition
+    blocked_by: list[str]  # of those, the ones that are not done and not N/A
     evidence_count: int
     open_condition_id: str | None  # an Open condition on this item (CON-001)
     exception_ref: str | None  # latest exception on this item (EX-01)
@@ -133,6 +138,11 @@ class ItemPatchIn(BaseModel):
     na_reason: str | None = Field(default=None, max_length=4000)
     condition: ItemConditionIn | None = Field(
         default=None, description="Required when status is 'Compliant with conditions'"
+    )
+    depends_on: list[Annotated[str, Field(max_length=20)]] | None = Field(
+        default=None,
+        max_length=50,
+        description="Playbook ids of the items that must be done first (OR focal / IRM)",
     )
 
 

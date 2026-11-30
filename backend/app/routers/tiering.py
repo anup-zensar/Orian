@@ -53,7 +53,7 @@ def propose_transition_tier(
     audience / write_actions / sensitive_data and ``body.answers``; client-supplied tiers are not
     accepted.
 
-    403 without PROPOSE_TIER; 404 unknown id; 409 "Tiering applies to AI project types only" when the
+    403 without PROPOSE_TIER; 404 unknown id; 409 "Tiering applies to AI transition types only" when the
     project type does not require tiering; 409 "Tier already confirmed – IRM must change it" when the
     tier is already Confirmed (the OR focal may not overwrite a confirmed tier).
     Upserts TierAssessment (answers, proposed_tier, rationale, proposed_by = user), sets
@@ -109,7 +109,7 @@ def get_ai_profile(
     from app.domain.intake import get_transition
 
     t = get_transition(db, transition_id)
-    tiering_domain.require_ai_profile(db, t, "AI profile applies to AI project types only")
+    tiering_domain.require_ai_profile(db, t, "AI profile applies to AI transition types only")
     return tiering_domain.profile_out(db, t)
 
 

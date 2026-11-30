@@ -1,6 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { CheckmarkCircle20Filled, Diamond16Regular } from '@fluentui/react-icons';
 import { Caption1, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
+import { useParams } from 'react-router';
+import { AppLink } from '../../../components/AppLink';
 import type { TransitionDetail } from '../../transition/api';
 
 const useStyles = makeStyles({
@@ -49,6 +51,7 @@ const useStyles = makeStyles({
 /** 7-gate stepper: done gates checked, current highlighted, decision gates marked (spec 8.7). */
 export function GateStepper({ gates }: { gates: TransitionDetail['gates'] }) {
   const s = useStyles();
+  const { id } = useParams();
   // On narrow screens the stepper scrolls sideways: bring the current gate into view.
   const current = useRef<HTMLLIElement>(null);
   useEffect(() => {
@@ -72,7 +75,11 @@ export function GateStepper({ gates }: { gates: TransitionDetail['gates'] }) {
         >
           <span className={s.line}>
             {g.state === 'done' && <CheckmarkCircle20Filled className={s.ok} aria-label="Done" />}
-            {g.short}
+            {id ? (
+              <AppLink to={`/transitions/${id}/gates?gate=${g.code}`}>{g.short}</AppLink>
+            ) : (
+              g.short
+            )}
             {g.type === 'decision' && (
               <Diamond16Regular aria-label="Decision gate" title="Decision gate" />
             )}

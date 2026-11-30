@@ -7,7 +7,15 @@ import type { TransitionDetail } from '../transition/api';
 
 type S = components['schemas'];
 
-export type ItemOut = S['ItemOut'];
+/** Extra item fields from contract C1; optional so the UI also works before the API sends them. */
+export interface ItemExtras {
+  requires_evidence?: boolean;
+  key_deliverable?: boolean;
+  keywords?: string;
+  depends_on?: string[];
+  blocked_by?: string[];
+}
+export type ItemOut = S['ItemOut'] & ItemExtras;
 export type ItemListOut = S['ItemListOut'];
 export type GateLensSummary = S['GateLensSummaryOut'];
 export type ItemPatchIn = S['ItemPatchIn'];
@@ -53,6 +61,19 @@ export function usePatchItem(transitionId: string) {
   return useMutation({
     mutationFn: (v: { id: number; body: ItemPatchIn }) =>
       apiFetch<ItemOut>(`/items/${v.id}`, { method: 'PATCH', body: v.body }),
+    onSuccess: () => invalidateTransitionData(qc, transitionId),
+  });
+}
+
+/** Set the prerequisites of an item (PATCH depends_on, contract C1). Replaces the whole list. */
+export function usePatchDependsOn(transitionId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { transitionItemId: number; depends_on: string[] }) =>
+      apiFetch<ItemOut>(`/items/${v.transitionItemId}`, {
+        method: 'PATCH',
+        body: { depends_on: v.depends_on },
+      }),
     onSuccess: () => invalidateTransitionData(qc, transitionId),
   });
 }

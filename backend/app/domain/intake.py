@@ -23,7 +23,8 @@ from app.domain.ids import next_id
 from app.errors import BadRequest, Conflict, Forbidden, NotFound
 from app.models import Transition, User
 from app.permissions import Perm
-from app.rules.constants import ACTOR_HUMAN
+from app.rules.constants import ACTOR_HUMAN, ACTOR_WORKFLOW
+from app.rules.decision_date import derive_next_decision_date
 from app.schemas.intake import (
     ServiceNowProjectOut,
     TransitionCreateIn,
@@ -256,7 +257,7 @@ def _validate(
 
     if project_type and "project_type" in touched:
         codes = [p.code for p in cfg.project_types(db)]
-        _check_choice(reasons, "Project type", codes, project_type, saved("project_type"))
+        _check_choice(reasons, "Transition type", codes, project_type, saved("project_type"))
     if portfolio and "portfolio" in touched:
         names = [p.name for p in cfg.portfolios(db)]
         _check_choice(reasons, "Portfolio", names, portfolio, saved("portfolio"))
@@ -292,6 +293,21 @@ def _validate(
         elif user.active is False and user_id != saved(field):
             reasons.append(f"{label}: {user.name} is deactivated")
     return reasons
+
+
+def _planned_date(custom: dict[str, Any] | None, key: str) -> date | None:
+    """The AtD / AtO date stored in the custom fields (ISO text), or None."""
+    try:
+        value = (custom or {}).get(key)
+        return date.fromisoformat(str(value)) if value else None
+    except ValueError:
+        return None
+
+
+def _derived_decision_date(t_gate: str, custom: dict[str, Any] | None) -> date | None:
+    return derive_next_decision_date(
+        t_gate, _planned_date(custom, "atd_date"), _planned_date(custom, "ato_date")
+    )
 
 
 def _default_role_user(db: Session, role: str) -> str | None:
@@ -370,6 +386,9 @@ def create_transition(db: Session, user: User, body: TransitionCreateIn) -> Tran
         sites=_normalise_sites(db, raw_sites, values["portfolio"]),
         custom_fields=custom or None,
     )
+    derived = _derived_decision_date("SG0", custom)
+    if derived is not None:  # the next decision date is derived from the AtD / AtO dates
+        t.next_decision_date = derived
     db.add(t)
     db.flush()
     audit.record(
@@ -483,6 +502,31 @@ def _clear_tier_proposal(db: Session, user: User, t: Transition) -> None:
         )
 
 
+def _rederive_decision_date(db: Session, t: Transition, before_custom: dict[str, Any]) -> None:
+    """The AtD / AtO date changed: the next decision date follows (Workflow rule, audited)."""
+    after_custom = t.custom_fields or {}
+    if all(before_custom.get(k) == after_custom.get(k) for k in ("atd_date", "ato_date")):
+        return
+    new_date = _derived_decision_date(t.current_gate, after_custom)
+    old_date = t.next_decision_date
+    if new_date == old_date:
+        return
+    t.next_decision_date = new_date
+    db.flush()
+    audit.record(
+        db,
+        actor=None,
+        actor_type=ACTOR_WORKFLOW,
+        entity="Transition",
+        entity_id=t.id,
+        action="Next decision date derived",
+        transition_id=t.id,
+        before={"next_decision_date": str(old_date) if old_date else None},
+        after={"next_decision_date": str(new_date) if new_date else None},
+        note="Follows the AtD date up to SG4, then the AtO date",
+    )
+
+
 def update_transition(db: Session, user: User, t: Transition, body: TransitionUpdateIn) -> None:
     sent = {f for f in body.model_fields_set if f in EDITABLE_FIELDS}
     data = body.model_dump()
@@ -519,6 +563,7 @@ def update_transition(db: Session, user: User, t: Transition, body: TransitionUp
         raise BadRequest("Validation failed", reasons)
 
     before = audit.snapshot(t, AUDIT_FIELDS)
+    before_custom = dict(t.custom_fields or {})
     old_flavour = (t.project_type, t.portfolio)
     changed: list[str] = []
     people: list[str] = []
@@ -562,6 +607,8 @@ def update_transition(db: Session, user: User, t: Transition, body: TransitionUp
         after=audit.snapshot(t, AUDIT_FIELDS),
         note=note,
     )
+    if "custom_fields" in changed:
+        _rederive_decision_date(db, t, before_custom)
     if set(changed) & set(TIER_ANSWER_FIELDS):
         _clear_tier_proposal(db, user, t)
     if t.assessment_launched_at is not None and (t.project_type, t.portfolio) != old_flavour:
@@ -618,7 +665,7 @@ def lookup_servicenow(db: Session, project_id: str) -> ServiceNowProjectOut:
     return ServiceNowProjectOut(
         project_id=str(record.get("project_id") or wanted),
         name=record.get("name") or "",
-        project_type=record.get("project_type"),
+        servicenow_project_type=record.get("servicenow_project_type"),
         investment_type=record.get("investment_type"),
         delivery_method=record.get("delivery_method"),
         portfolio=record.get("portfolio"),

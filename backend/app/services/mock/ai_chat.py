@@ -19,6 +19,7 @@ from collections.abc import Mapping, Sequence
 from datetime import date, timedelta
 from typing import Any
 
+from app.rules.constants import gate_aliases
 from app.services.interfaces import IntakeExtraction, ParsedCommand
 
 INTENTS = (
@@ -1236,8 +1237,7 @@ def _find_gate(tokens: list[str], vocab: Mapping[str, Any]) -> str | None:
     cands = []
     for g in vocab.get("gates", []):
         short = g.get("short", "")
-        # "SG4 (AtD)" is also known as "AtD" (the text inside the brackets)
-        phrases = [g["code"], short, *re.findall(r"\(([^)]+)\)", short)]
+        phrases = [g["code"], short, *gate_aliases(g["code"], short)]
         cands.append({"value": g["code"], "label": g["code"], "phrases": [p for p in phrases if p]})
     pick = _pick(list(tokens), cands)
     return pick["value"] if pick["state"] == "found" else None

@@ -11,7 +11,7 @@ from app.services.mock._common import log_mock, simulate_latency
 _FIELDS = (
     "project_id",
     "name",
-    "project_type",
+    "servicenow_project_type",
     "investment_type",
     "delivery_method",
     "portfolio",

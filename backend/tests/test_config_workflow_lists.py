@@ -87,6 +87,7 @@ def test_needs_decides_what_is_required_and_system_types_are_refused(
     assert res.status_code == 422 and "needs the e-mail text" in " ".join(res.json()["reasons"])
     ok = _evidence(client, headers, file=False, type="Recording", text="Signed off by mail")
     assert ok.status_code == 201 and ok.json()["text"] == "Signed off by mail"
+    _add_option(db, "evidence_types", "Generated", needs="none", system=True)
     generated = _evidence(client, headers, type="Generated")
     assert generated.status_code == 422
     assert "created by the system only" in " ".join(generated.json()["reasons"])

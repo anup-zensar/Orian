@@ -1,8 +1,9 @@
 """Support model PPT export (spec 10.6.2, real python-pptx, not mocked).
 
-16:9, five slides: (1) title, (2) landscape (central app circle, radial rounded rectangles,
+16:9, nine slides: (1) title, (2) landscape (central app circle, radial rounded rectangles,
 arrowed connectors per ``relation``, right-hand vendor text box), (3) support flow L1 -> L2 -> L3,
-(4) contacts & SLA table, (5) open questions & sources. Footer "Confidential" on every slide.
+(4) contacts & SLA table, (5) open questions & sources, (6) incident flow, (7) user access management flow,
+(8) support scenarios, (9) environments & monitoring. Footer "Confidential" on every slide.
 Neutral template: dark-teal header bar, white background. Colours and fonts come ONLY from
 ``theme()`` so the client's real template can be swapped in later.
 """
@@ -552,6 +553,189 @@ def _slide_questions(prs: Any, landscape: Mapping[str, Any]) -> None:
     _textbox(slide, 7.7, 1.2, 5.1, 5.4, right, name="Sources")
 
 
+def _table(
+    slide: Any,
+    headers: Sequence[str],
+    rows: Sequence[Sequence[str]],
+    *,
+    x: float,
+    y: float,
+    w: float,
+    name: str,
+    size: float = 11,
+) -> None:
+    t = theme()
+    rows = list(rows) or [["None recorded yet"] + [""] * (len(headers) - 1)]
+    shape = slide.shapes.add_table(
+        len(rows) + 1, len(headers), Inches(x), Inches(y), Inches(w), Inches(0.38 * (len(rows) + 1))
+    )
+    shape.name = name
+    table = shape.table
+    for col in range(len(headers)):
+        table.columns[col].width = Inches(w / len(headers))
+
+    def fill(cell: Any, text: str, header: bool) -> None:
+        cell.text = ""
+        run = cell.text_frame.paragraphs[0].add_run()
+        run.text = _short(text, 90)
+        _style_run(run, size=size, color=t["header_fg"] if header else t["text"], bold=header)
+        cell.fill.solid()
+        cell.fill.fore_color.rgb = _rgb(t["header_bg"] if header else t["node_fill"])
+
+    for col, head in enumerate(headers):
+        fill(table.cell(0, col), head, True)
+    for r, row in enumerate(rows, start=1):
+        for col, value in enumerate(row):
+            fill(table.cell(r, col), str(value), False)
+
+
+def _steps_lines(steps: Sequence[Any]) -> list[tuple[str, float, str, bool]]:
+    t = theme()
+    lines: list[tuple[str, float, str, bool]] = []
+    for i, step in enumerate(steps, 1):
+        step = step if isinstance(step, Mapping) else {"title": step}
+        head = f"{i}. {_short(step.get('title', ''), 60)}"
+        if step.get("owner"):
+            head += f"  ({_short(step['owner'], 40)})"
+        lines.append((head, 12, t["text"], True))
+        if step.get("detail"):
+            lines.append((f"    {_short(step['detail'], 90)}", 11, t["muted"], False))
+    return lines
+
+
+def _slide_third_party(prs: Any, landscape: Mapping[str, Any], title: str, no: int) -> None:
+    t = theme()
+    tp = landscape.get("third_party") or {}
+    slide = _base_slide(prs, title, no)
+    lines = [
+        ("One third party supports this service end to end", 16, t["header_bg"], True),
+        ("1. Site staff report the issue to the partner", 14, t["text"], False),
+        (
+            f"2. {_short(tp.get('name') or 'Third-party supplier', 80)} fixes it",
+            14,
+            t["text"],
+            False,
+        ),
+        ("3. Partner updates the site and closes the ticket", 14, t["text"], False),
+        (
+            f"Contact: {_short(tp.get('contact') or 'To be confirmed with the team', 120)}",
+            14,
+            t["text"],
+            True,
+        ),
+    ]
+    _textbox(slide, 0.8, 1.4, 11.5, 4.5, lines, name="Simple flow")
+
+
+def _slide_incident(prs: Any, landscape: Mapping[str, Any]) -> None:
+    t = theme()
+    if landscape.get("support_mode") == "third_party":
+        _slide_third_party(prs, landscape, "Incident support flow", 6)
+        return
+    slide = _base_slide(prs, "Incident support flow", 6)
+    steps = list(landscape.get("incident_flow") or [])[:10]
+    lines = _steps_lines(steps) or [("No incident flow recorded yet", 13, t["muted"], False)]
+    _textbox(slide, 0.5, 1.2, 6.2, 5.4, lines, name="Incident steps")
+    routing = [
+        (_clean(r.get("issue_type", "")), _clean(r.get("team", "")))
+        for r in (landscape.get("routing") or [])[:6]
+    ]
+    _table(slide, ("Issue type", "Support team"), routing, x=7.0, y=1.2, w=5.8, name="Routing")
+    fields = [("Every ticket carries", 14, t["header_bg"], True)]
+    fields += [
+        (f"• {_short(f, 60)}", 12, t["text"], False)
+        for f in (landscape.get("ticket_fields") or [])[:8]
+    ]
+    _textbox(slide, 7.0, 4.2, 5.8, 2.5, fields, name="Ticket fields")
+
+
+def _slide_uam(prs: Any, landscape: Mapping[str, Any]) -> None:
+    t = theme()
+    slide = _base_slide(prs, "User access management flow", 7)
+    if landscape.get("support_mode") == "third_party":
+        tp = landscape.get("third_party") or {}
+        lines = [
+            ("Access requests go to the third party", 16, t["header_bg"], True),
+            (
+                f"Contact: {_short(tp.get('contact') or 'To be confirmed with the team', 120)}",
+                14,
+                t["text"],
+                False,
+            ),
+        ]
+    else:
+        lines = _steps_lines(list(landscape.get("uam_flow") or [])[:10])
+        lines += [
+            (
+                "Request must state: user, action, role, portal, justification, LM approval",
+                12,
+                t["muted"],
+                False,
+            )
+        ]
+    _textbox(slide, 0.8, 1.3, 11.5, 5.2, lines, name="Access steps")
+
+
+def _slide_scenarios(prs: Any, landscape: Mapping[str, Any]) -> None:
+    slide = _base_slide(prs, "Support scenarios and teams", 8)
+    rows = [
+        (
+            _clean(r.get("scenario", "")),
+            _clean(r.get("team", "")),
+            _clean(r.get("contact", "")) or "To be confirmed with the team",
+        )
+        for r in (landscape.get("support_scenarios") or [])[:12]
+    ]
+    _table(
+        slide,
+        ("Scenario", "Team that supports", "Contact"),
+        rows,
+        x=0.5,
+        y=1.3,
+        w=12.3,
+        name="Scenarios",
+    )
+    _textbox(
+        slide,
+        0.5,
+        6.4,
+        12.3,
+        0.4,
+        [
+            (
+                "Orion agent draft. Each team must confirm and sign off; contacts are suggestions.",
+                11,
+                theme()["muted"],
+                False,
+            )
+        ],
+        name="Draft note",
+    )
+
+
+def _slide_environments(prs: Any, landscape: Mapping[str, Any]) -> None:
+    t = theme()
+    slide = _base_slide(prs, "Environments and monitoring", 9)
+    envs = [
+        (_clean(e.get("name", "")), _clean(e.get("url", "")))
+        for e in (landscape.get("environments") or [])[:6]
+    ]
+    _table(slide, ("Environment", "URL"), envs, x=0.5, y=1.3, w=12.3, name="Environments")
+    left = [("Proactive monitoring alerts", 15, t["header_bg"], True)]
+    left += [
+        (f"• {_short(a, 90)}", 12, t["text"], False)
+        for a in (landscape.get("proactive_alerts") or [])[:8]
+    ]
+    if len(left) == 1:
+        left.append(("None recorded yet", 12, t["muted"], False))
+    right = [("Solution overview (from SAD / HLD)", 15, t["header_bg"], True)]
+    right.append(
+        (_short(landscape.get("solution_overview") or "To be confirmed", 600), 12, t["text"], False)
+    )
+    _textbox(slide, 0.5, 3.2, 5.8, 3.4, left, name="Alerts")
+    _textbox(slide, 6.6, 3.2, 6.2, 3.4, right, name="Solution overview")
+
+
 # ------------------------------------------------------------------ public API
 
 
@@ -563,7 +747,7 @@ def build_support_model_pptx(landscape: Mapping[str, Any], meta: Mapping[str, An
     {central_app}", transition, portfolio, version, date and "Draft - generated by Orion, reviewed
     by {reviewed_by}". Components with ``relation`` "child_of:<name>" are placed next to the named
     component; "inbound" arrows point to the centre, "outbound" away, "bidirectional" both ways.
-    Must open in PowerPoint with exactly 5 slides.
+    Must open in PowerPoint with exactly 9 slides (the first five are fixed; four support slides follow).
     """
     prs = Presentation()
     prs.slide_width = Emu(12192000)  # exactly 16:9
@@ -576,6 +760,10 @@ def build_support_model_pptx(landscape: Mapping[str, Any], meta: Mapping[str, An
     _slide_flow(prs, landscape)
     _slide_contacts(prs, landscape)
     _slide_questions(prs, landscape)
+    _slide_incident(prs, landscape)
+    _slide_uam(prs, landscape)
+    _slide_scenarios(prs, landscape)
+    _slide_environments(prs, landscape)
     out = io.BytesIO()
     prs.save(out)
     return out.getvalue()

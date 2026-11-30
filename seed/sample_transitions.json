@@ -34,8 +34,8 @@
         "write_actions": "No",
         "sensitive_data": "No",
         "target_gate": "AtD",
-        "investment_type": "Change",
-        "delivery_method": "AI / Agentic"
+        "investment_type": "High impact",
+        "delivery_method": "Agile"
       },
       "tiering": {
         "answers": {
@@ -271,7 +271,8 @@
         "EV-13": 9
       },
       "custom_fields": {
-        "project_status": "Executing",
+        "servicenow_project_type": "IT Project",
+        "project_status": "Operating",
         "application_tier": "Prime"
       },
       "custom_dates_days": {
@@ -306,11 +307,12 @@
       "risk_tier": 2,
       "tier_status": "Confirmed",
       "custom_fields": {
+        "servicenow_project_type": "IT Enhancement",
         "project_status": "Executing",
         "application_tier": "Essential"
       },
       "custom_dates_days": {
-        "atd_date": 75,
+        "atd_date": 30,
         "ato_date": 165
       }
     },
@@ -341,11 +343,12 @@
       "risk_tier": null,
       "tier_status": null,
       "custom_fields": {
+        "servicenow_project_type": "IT Project",
         "project_status": "Planning",
         "application_tier": "Essential"
       },
       "custom_dates_days": {
-        "atd_date": 130,
+        "atd_date": 40,
         "ato_date": 220
       }
     },
@@ -376,7 +379,8 @@
       "risk_tier": null,
       "tier_status": null,
       "custom_fields": {
-        "project_status": "Executing",
+        "servicenow_project_type": "IT Enhancement",
+        "project_status": "Operating",
         "application_tier": "Super Prime"
       },
       "custom_dates_days": {
@@ -411,7 +415,8 @@
       "risk_tier": null,
       "tier_status": null,
       "custom_fields": {
-        "project_status": "Operating",
+        "servicenow_project_type": "IT Project",
+        "project_status": "Closing",
         "application_tier": "Super Prime"
       },
       "custom_dates_days": {
@@ -447,11 +452,12 @@
       "tier_status": null,
       "custom_fields": {
         "project_status": "Operating",
-        "application_tier": "Maintenance"
+        "application_tier": "Maintenance",
+        "servicenow_project_type": "IT Consultancy"
       },
       "custom_dates_days": {
         "atd_date": -40,
-        "ato_date": 45
+        "ato_date": 11
       }
     }
   ]

@@ -24,15 +24,15 @@ import { useApiErrorToast, TOASTER_ID } from '../../../hooks/useApiErrorToast';
 import { plural } from '../../../lib/format';
 import type { Lens } from '../../../theme/tokens';
 import { useReference } from '../../reference/api';
-import { useOptions } from '../../reference/options';
 import { useTransition } from '../../transition/api';
 import { useUsers } from '../../users/api';
-import { useBulkItems, useItems, usePatchItem, type ItemOut, type ItemPatchIn } from '../api';
+import { useBulkItems, useItems, type ItemOut } from '../api';
 import { AssessmentFilters } from '../assessment/AssessmentFilters';
 import { GateSummaryBar } from '../assessment/GateSummaryBar';
-import { ItemRow, type RowPermissions } from '../assessment/ItemRow';
+import { ItemRow } from '../assessment/ItemRow';
 import { ROW_GRID, ROW_MIN_WIDTH } from '../assessment/rowLayout';
-import { ConditionDialog, GapDialog, NaDialog } from '../assessment/StatusDialogs';
+import { NaDialog } from '../assessment/StatusDialogs';
+import { useItemEditor } from '../assessment/useItemEditor';
 import { useAssessmentFilters } from '../assessment/useAssessmentFilters';
 import type { TabProps } from '../types';
 
@@ -109,13 +109,6 @@ function groupItems(items: ItemOut[]): GateGroup[] {
   return groups;
 }
 
-type Dialog =
-  | { kind: 'gap'; item: ItemOut; status: string }
-  | { kind: 'na'; item: ItemOut; status: string }
-  | { kind: 'condition'; item: ItemOut }
-  | { kind: 'bulk-na' }
-  | null;
-
 const LARGE_LIST = 120;
 
 /** Assessment tab (FR-031, spec 8.7 b): filterable checklist grouped by gate and lens. */
@@ -126,12 +119,13 @@ export function AssessmentTab({ transitionId }: TabProps) {
   const ref = useReference();
   const users = useUsers();
   const items = useItems(transitionId, query);
-  const patch = usePatchItem(transitionId);
+  const editor = useItemEditor(transitionId);
+  const { perms, isFocal, deOptions, busyId } = editor;
   const bulk = useBulkItems(transitionId);
   const showError = useApiErrorToast();
   const { dispatchToast } = useToastController(TOASTER_ID);
 
-  const [dialog, setDialog] = useState<Dialog>(null);
+  const [bulkNaOpen, setBulkNaOpen] = useState(false);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [bulkOwner, setBulkOwner] = useState('');
@@ -172,43 +166,6 @@ export function AssessmentTab({ transitionId }: TabProps) {
     };
   }, [values.item, list]);
 
-  const perms: RowPermissions = useMemo(() => {
-    const access = detail.data?.access ?? {};
-    return {
-      permissions: Object.keys(access).filter((k) => access[k] === null),
-      denied: Object.fromEntries(
-        Object.entries(access).filter((e): e is [string, string] => e[1] !== null),
-      ),
-    };
-  }, [detail.data?.access]);
-  const isFocal = perms.permissions.includes('confirm_scope');
-  const deOptions = useOptions('design_effectiveness').map((o) => o.value);
-
-  const doPatch = useCallback(
-    (item: ItemOut, body: ItemPatchIn) =>
-      patch.mutate({ id: item.id, body }, { onSuccess: () => setDialog(null), onError: showError }),
-    [patch, showError],
-  );
-
-  const onStatus = useCallback(
-    (item: ItemOut, status: string) => {
-      if (status === 'Gap' || status === 'Non-compliant') setDialog({ kind: 'gap', item, status });
-      else if (status === 'N/A' || status === 'Not applicable')
-        setDialog({ kind: 'na', item, status });
-      else if (status === 'Compliant with conditions') setDialog({ kind: 'condition', item });
-      else doPatch(item, { status });
-    },
-    [doPatch],
-  );
-  const onInclude = useCallback(
-    (item: ItemOut) => doPatch(item, { applicability: 'Applies' }),
-    [doPatch],
-  );
-  const onDe = useCallback(
-    (item: ItemOut, value: string) =>
-      doPatch(item, { design_effectiveness: value as ItemPatchIn['design_effectiveness'] }),
-    [doPatch],
-  );
   const onSelect = useCallback((id: number, checked: boolean) => {
     setSelected((prev) => {
       const next = new Set(prev);
@@ -224,7 +181,7 @@ export function AssessmentTab({ transitionId }: TabProps) {
       {
         onSuccess: (res) => {
           setSelected(new Set());
-          setDialog(null);
+          setBulkNaOpen(false);
           setBulkOwner('');
           dispatchToast(
             <Toast>
@@ -251,11 +208,6 @@ export function AssessmentTab({ transitionId }: TabProps) {
   const gateShort = (code: string) => ref.data?.gates.find((g) => g.code === code)?.short ?? code;
   const currentOrder =
     ref.data?.gates.find((g) => g.code === detail.data?.current_gate)?.order ?? 0;
-  const dueGateOptions = (ref.data?.gates ?? [])
-    .filter((g) => g.order >= currentOrder)
-    .map((g) => ({ code: g.code, short: g.short }));
-
-  const busyId = patch.isPending ? patch.variables?.id : undefined;
   const allShownIds = (list ?? []).map((i) => i.id);
 
   if (detail.data && !detail.data.assessment_launched)
@@ -265,7 +217,6 @@ export function AssessmentTab({ transitionId }: TabProps) {
 
   const data = items.data;
   const tier = detail.data?.risk_tier;
-  const dialogItem = dialog && dialog.kind !== 'bulk-na' ? dialog.item : null;
 
   return (
     <>
@@ -284,6 +235,8 @@ export function AssessmentTab({ transitionId }: TabProps) {
           summary={data.summary}
         />
       )}
+
+      {editor.overlays}
 
       {data && data.items.length > 0 && !data.items.some((i) => i.can_edit) && (
         <MessageBar intent="info" className={s.note}>
@@ -326,7 +279,7 @@ export function AssessmentTab({ transitionId }: TabProps) {
           >
             Apply owner
           </Button>
-          <Button disabled={bulk.isPending} onClick={() => setDialog({ kind: 'bulk-na' })}>
+          <Button disabled={bulk.isPending} onClick={() => setBulkNaOpen(true)}>
             Mark N/A
           </Button>
           <Button appearance="subtle" onClick={() => setSelected(new Set())}>
@@ -407,9 +360,9 @@ export function AssessmentTab({ transitionId }: TabProps) {
                             deOptions={deOptions}
                             perms={perms}
                             onSelect={onSelect}
-                            onStatus={onStatus}
-                            onDesignEffectiveness={onDe}
-                            onInclude={onInclude}
+                            onStatus={editor.onStatus}
+                            onDesignEffectiveness={editor.onDesignEffectiveness}
+                            onInclude={editor.onInclude}
                           />
                         ))}
                       </div>
@@ -421,40 +374,11 @@ export function AssessmentTab({ transitionId }: TabProps) {
         </div>
       )}
 
-      {dialog?.kind === 'gap' && (
-        <GapDialog
-          title={`${dialog.status}: ${dialog.item.item_id}`}
-          status={dialog.status}
-          initialSeverity={dialog.item.gap_severity}
-          initialNote={dialog.item.note}
-          busy={patch.isPending}
-          onClose={() => setDialog(null)}
-          onSubmit={(body) => doPatch(dialog.item, body)}
-        />
-      )}
-      {dialog?.kind === 'na' && dialogItem && (
-        <NaDialog
-          title={`Mark ${dialogItem.item_id} as not applicable`}
-          busy={patch.isPending}
-          onClose={() => setDialog(null)}
-          onSubmit={(reason) => doPatch(dialogItem, { status: dialog.status, na_reason: reason })}
-        />
-      )}
-      {dialog?.kind === 'condition' && (
-        <ConditionDialog
-          title={`Compliant with conditions: ${dialog.item.item_id}`}
-          defaultOwnerId={dialog.item.owner?.id}
-          gateOptions={dueGateOptions}
-          busy={patch.isPending}
-          onClose={() => setDialog(null)}
-          onSubmit={(body) => doPatch(dialog.item, body)}
-        />
-      )}
-      {dialog?.kind === 'bulk-na' && (
+      {bulkNaOpen && (
         <NaDialog
           title={`Mark ${plural(selected.size, 'item')} as not applicable`}
           busy={bulk.isPending}
-          onClose={() => setDialog(null)}
+          onClose={() => setBulkNaOpen(false)}
           onSubmit={(reason) => runBulk({ mark_na: { reason } })}
         />
       )}

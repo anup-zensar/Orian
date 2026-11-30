@@ -21,7 +21,7 @@ import { fmtFull } from './format';
 import { project, type EditLine } from './lineModel';
 
 const useStyles = makeStyles({
-  table: { borderCollapse: 'collapse', width: '100%', minWidth: '1100px' },
+  table: { borderCollapse: 'collapse', width: '100%', minWidth: '1500px' },
   th: {
     textAlign: 'left',
     padding: `${tokens.spacingVerticalS} ${tokens.spacingHorizontalS}`,
@@ -150,6 +150,8 @@ export function LinesGrid(props: {
   years: number[];
   editable: boolean;
   categories: string[];
+  savingCategories: string[];
+  costOwners: string[];
   pricingBases: string[];
   workedExample: string;
   onChange: (key: string, patch: Partial<EditLine>) => void;
@@ -165,7 +167,14 @@ export function LinesGrid(props: {
       <table className={s.table}>
         <thead>
           <tr>
-            {['Description', 'Category', 'Vendor', 'Pricing basis'].map((h) => (
+            {[
+              'Description',
+              'Support cost category',
+              'Application',
+              'Support cost owner',
+              'Vendor',
+              'Pricing basis',
+            ].map((h) => (
               <th key={h} className={s.th}>
                 {h}
               </th>
@@ -199,6 +208,7 @@ export function LinesGrid(props: {
             const total = yearly.reduce((a, b) => a + b, 0);
             const patch = (p: Partial<EditLine>) => props.onChange(l.key, p);
             const label = l.description || l.category;
+            const saving = props.savingCategories.includes(l.category);
             return (
               <tr key={l.key}>
                 <td className={mergeClasses(s.td, s.title)}>
@@ -211,6 +221,11 @@ export function LinesGrid(props: {
                     />
                   ) : (
                     l.description
+                  )}
+                  {saving && (
+                    <Badge color="success" appearance="tint" size="small">
+                      Saving - subtracted from cost
+                    </Badge>
                   )}
                 </td>
                 <td className={mergeClasses(s.td, s.sel)}>
@@ -227,6 +242,39 @@ export function LinesGrid(props: {
                     </Select>
                   ) : (
                     l.category
+                  )}
+                </td>
+                <td className={mergeClasses(s.td, s.sel)}>
+                  {editable ? (
+                    <Input
+                      size="small"
+                      aria-label={`Application of ${label}`}
+                      value={l.application}
+                      onChange={(_, d) => patch({ application: d.value })}
+                    />
+                  ) : (
+                    l.application
+                  )}
+                </td>
+                <td className={mergeClasses(s.td, s.sel)}>
+                  {editable ? (
+                    <Select
+                      size="small"
+                      aria-label={`Support cost owner of ${label}`}
+                      value={l.support_cost_owner}
+                      onChange={(_, d) => patch({ support_cost_owner: d.value })}
+                    >
+                      {[
+                        ...props.costOwners,
+                        ...(props.costOwners.includes(l.support_cost_owner)
+                          ? []
+                          : [l.support_cost_owner]),
+                      ].map((c) => (
+                        <option key={c}>{c}</option>
+                      ))}
+                    </Select>
+                  ) : (
+                    l.support_cost_owner
                   )}
                 </td>
                 <td className={mergeClasses(s.td, s.sel)}>

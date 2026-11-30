@@ -51,13 +51,15 @@ def add_evidence(
 
     * 403 without ``Perm.MANAGE_EVIDENCE``; 404 unknown transition or ``item_id`` not a TransitionItem of
       this transition.
-    * 422: ``Document``/``Recording`` need a file (or url); ``Link`` needs ``url``; ``Email sign-off`` needs
-      ``text``; ``Generated`` is system-only and is rejected here.
+    * 422: ``Document``/``Recording``/``Image`` need a file (``Document`` also accepts a url); ``Link``
+      needs ``url``; ``Email sign-off`` needs ``text``; system-only types are rejected here.
     * A file is saved through ``DocumentStore.save(transition_id, filename, bytes)``; ``url`` of the record
       becomes the fake SharePoint URL it returns and ``file_path`` the storage path. Links store ``url``
       as given (no file, ``has_file`` false).
-    * Creates Evidence ``EVD-nnn`` (``next_id``) with status "Submitted", ``submitted_by`` = user and one
-      AuditEvent (entity "Evidence", action "created", Human). Returns 201 with ``EvidenceOut``.
+    * Creates Evidence ``EVD-nnn`` (``next_id``), ``submitted_by`` = user and an AuditEvent (action
+      "created", Human); then the Orion agent validates it at once: status Accepted ("Validated") or
+      Rejected with the reason in ``review_note`` (AuditEvent "validated"/"rejected", Orion agent; the
+      submitter is notified of a rejection). Returns 201 with ``EvidenceOut``.
     """
     from app.domain import evidence
 
@@ -82,6 +84,22 @@ def add_evidence(
     return result
 
 
+@router.post("/evidence/{evidence_id}/validate", response_model=EvidenceOut)
+def validate_evidence(
+    evidence_id: str,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> EvidenceOut:
+    """Run the Orion check again for a Submitted row (Orion agent; audit "validated"/"rejected").
+    Needs ``Perm.MANAGE_EVIDENCE`` on the transition. 404 unknown evidence, 409 when it is already
+    Validated or Rejected (submit again instead)."""
+    from app.domain import evidence
+
+    result = evidence.revalidate_evidence(db, evidence_id, user)
+    db.commit()
+    return result
+
+
 @router.post("/evidence/{evidence_id}/review", response_model=EvidenceOut)
 def review_evidence(
     evidence_id: str,
@@ -89,7 +107,7 @@ def review_evidence(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> EvidenceOut:
-    """Accept or Reject evidence (spec 8.7 d). The required permission depends on the linked item's
+    """API-only override (no screen uses it): the Orion agent validates evidence on upload. The required permission depends on the linked item's
     lens: OR focal (``Perm.REVIEW_EVIDENCE_BT``) for Business/Technical items and evidence without an item,
     IRM (``Perm.REVIEW_EVIDENCE_C``) for Compliance items.
 

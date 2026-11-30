@@ -87,7 +87,7 @@ export function ConditionsEditor(props: {
                 <option value="">Select gate</option>
                 {laterGates.map((g) => (
                   <option key={g.code} value={g.code}>
-                    {g.short} · {g.label}
+                    {g.short.includes(g.label) ? g.short : `${g.short} · ${g.label}`}
                   </option>
                 ))}
               </Select>

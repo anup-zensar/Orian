@@ -50,6 +50,11 @@ class PlaybookItem(TimestampMixin, Base):
     )  # OCET | SUPPORT_MODEL
     # CR-01: role code that owns the item by default (replaces lens / category / kind string checks)
     default_owner_role: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    # Rules A3 / A5: completing needs validated evidence; key deliverables are required to pass their
+    # gate and can never be N/A. ``keywords`` = comma-separated search words (Orion / search).
+    requires_evidence: Mapped[bool] = mapped_column(Boolean, default=False)
+    key_deliverable: Mapped[bool] = mapped_column(Boolean, default=False)
+    keywords: Mapped[str] = mapped_column(Text, default="")
     active: Mapped[bool] = mapped_column(Boolean, default=True)
     sort_order: Mapped[int] = mapped_column(Integer, default=0)
 

@@ -87,14 +87,10 @@ export function useAddEvidence(transitionId: string) {
   );
 }
 
-export function useReviewEvidence(transitionId: string) {
-  return useTransitionMutation(
-    transitionId,
-    (v: { id: string; decision: 'Accept' | 'Reject'; note?: string }) =>
-      apiFetch<Evidence>(`/evidence/${encodeURIComponent(v.id)}/review`, {
-        method: 'POST',
-        body: { decision: v.decision, note: v.note ?? '' },
-      }),
+/** Ask the Orion agent to check a Submitted row again. */
+export function useValidateEvidence(transitionId: string) {
+  return useTransitionMutation(transitionId, (id: string) =>
+    apiFetch<Evidence>(`/evidence/${encodeURIComponent(id)}/validate`, { method: 'POST' }),
   );
 }
 

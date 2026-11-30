@@ -40,7 +40,7 @@ Say early and repeat at the end:
 
 1. Login page ("Demo login – pick a user, no password", below the **Sign in with Microsoft** button, which is only a placeholder for single sign-on): click **Asha Menon**.
 2. Dashboard: KPI tiles (My open items, My pending approvals, Transitions I own, Decisions due in 14 days, Critical gaps/risks), **My work**, **Orion insights** (AI badge), **Recent activity**.
-3. In **Orion insights**, on "Mobility Knowledge Agent: AtD in 21 days, blocked by 1 critical gap ..." click **Draft a chaser**. A toast says "Chaser drafted" with **Open drafts**. Do not send it; you will ignore or discard it later.
+3. In **Orion insights**, on "Mobility Knowledge Agent: AtD in 21 days, blocked by 3 critical gaps ..." click **Draft a chaser**. A toast says "Chaser drafted" with **Open drafts**. Do not send it; you will ignore or discard it later.
 4. Optional: switch to **Laura Evans** (Leadership) to show portfolio tiles, then back to Asha.
 
 Notice: her work, decisions due, Orion's observations; **Recent activity** reads as short sentences, newest first.
@@ -50,8 +50,8 @@ Fallback: if no insight shows, skip the chaser; step 5 drafts one anyway.
 
 **Signed in:** Asha Menon. **Page:** `/control-tower`.
 
-1. Click **Control tower**. Show the KPI tiles, **M&C portfolio view – transitions in play** (all six portfolios, all seven gates), **Readiness by region** (all five regions) and the **Transition register** below them. KPI tiles open **Transitions** with the same filters in the URL.
-2. In the heatmap click the red **1 Red** cell in the **Retail Site Systems** row under **SG4 (AtD)**. The **Transition register** on the same page filters to that cell. Click the chip next to the register title ("Retail Site Systems at SG4 (AtD)") to show all rows again.
+1. Click **Control tower**. Show the KPI tiles, **Portfolio × gate readiness heatmap** (all six portfolios, all six gates plus Closure; R/A/G legend, counts only), **Readiness by region** (all five regions) and the **Transition register** below them. KPI tiles open **Transitions** with the same filters in the URL. The register filter bar has two rows: row 1 Search, Portfolio, Region, Current gate, RAG; row 2 Transition type, Project type, Project status, Application tier.
+2. In the heatmap click the red cell (count 1) in the **Retail Site Systems** row under **SG4 (AtD)**. The **Transition register** on the same page filters to that cell. Click the chip next to the register title ("Retail Site Systems at SG4 (AtD)") to show all rows again.
 3. In the filtered register: **Forecourt POS refresh** is **Red**, 3 critical gaps/risks, decision in 4 days.
 4. Scroll to **Escalation queue**, **Decision calendar (next 45 days)** and **Orion: control tower insights**.
 
@@ -65,13 +65,13 @@ Notice: RAG is computed, nobody types it in. Fallback: open **Transitions** and 
 1. Click **Orion** in the top bar. Panel: "How can Orion help?", seven quick actions (on the welcome screen only; after the first message they collapse into a compact **Quick actions** menu), "Try saying", footer "Orion recommends and drafts. People decide."
 2. Optional two lines of Orion Q&A: type `who owns S45-014` (Orion answers in sentences, for example "S45-014 ... is owned by Fatima Khan (IRM) on Mobility Knowledge Agent (TR-0001)", one per transition that has the item). Type `chase the owner of S3-019`: with no transition open, a small card **Draft owner reminders** asks you to pick the **Transition** (then **Draft reminders**). Say: "It asks instead of guessing."
 3. In the box "Ask Orion, or describe what you need (Enter to send)" type and press Enter:
-   `New Agentic AI transition for PRJ0052210, Retail Site Systems, UK, go-live 15 March 2027, architect Mei`
-4. Orion answers "I found 5 of 9 required fields. Review the card, then click Open pre-filled form", with a **Start transition: SMSM Photo Capture** card. Each value has a source tag (ServiceNow, Your text, You (default)); go-live shows as **Next decision date 2027-03-15**. Say: "Nothing exists yet." Click **Open pre-filled form** (or **Dismiss**).
+   `New AI Transition for PRJ0052210, Retail Site Systems, UK, architect Mei`
+4. Orion answers "I found 5 of 6 required fields. Review the card, then click Open pre-filled form", with a **Start transition: SMSM Photo Capture** card. Each value has a source tag (ServiceNow, Your text, You (default)). Say: "Nothing exists yet." Click **Open pre-filled form** (or **Dismiss**).
 
 **3b. Check and create (1 min)**
 1. `/transitions/new` (also reachable from the **New transition** button on the **Transitions** page) opens with "Pre-filled by Orion from your description - check and create". Close the Orion panel (X) for room. Orion-filled fields carry an AI mark.
-2. Check **Solution / transition name** (SMSM Photo Capture), **Project type** (Agentic AI), **Mobility landscape category (portfolio)** (Retail Site Systems), **Market / country** (UK), **Architect** (Mei Lin).
-3. Fill what Orion could not find: under **In-scope sites (Site ID + Site key)** row 1 `UK-1001` / `KEY-A1`; **Add site**; row 2 `UK-1002` / `KEY-B2`. **Audience** = Internal department, **Write actions** = No, **Sensitive data** = No.
+2. Check **Solution / transition name** (SMSM Photo Capture), **Transition type** (AI Transition; the ServiceNow **Project type** is shown separately), **Mobility landscape category (portfolio)** (Retail Site Systems), **Market / country** (UK), **Architect** (Mei Lin).
+3. Fill what Orion could not find: under **In-scope sites (Site ID + Site key)** row 1 `UK-1001` / `KEY-A1`; **Add site**; row 2 `UK-1002` / `KEY-B2`. Optionally set the **AtD date (SG4)** and **AtO date (SG6)**: the next decision date is worked out from them (AtD date until SG4, then the AtO date). There are no Audience, Write actions, Sensitive data or Target gate fields any more; the tier questions are asked on the tiering page.
 4. Click **Create transition**. You land on the tiering page.
 5. Duplicate guard (optional, 30 s): ask Orion the same sentence again. The card now shows an orange warning "TR-00xx already exists for PRJ0052210 - open it, or confirm to create a second transition". If you fill the form and click **Create transition**, a dialog "A transition already exists for this ServiceNow project" offers **Open TR-00xx**, **Create anyway**, **Cancel**. Click **Cancel**.
 
@@ -79,7 +79,7 @@ Notice: RAG is computed, nobody types it in. Fallback: open **Transitions** and 
 1. The tiering page shows the questions and the proposed tier side by side (no tabs, no Next step). Answer **TQ4 = Yes** and leave the others unanswered (unanswered counts as No).
 2. **Proposed tier (live)** shows **Tier 2** with the reasons. Click **Propose tier 2**. Banner: "Tier 2 proposed – waiting for IRM confirmation."
 3. **Switch user -> Fatima Khan**, **Transitions** -> open the new row (SMSM Photo Capture) -> click the **Confirm scope and launch** link -> the **Open tiering** link (or type `/transitions/TR-00xx/tiering`) -> click **Confirm tier**. Then **Switch user -> Asha Menon**.
-4. Say: "The rule proposes, only the IRM confirms." (Project types without tiering skip this page: the tiering link redirects to scope.)
+4. Say: "The rule proposes, only the IRM confirms." (Transition types without tiering skip this page: the tiering link redirects to scope.)
 
 **3d. Scope and launch (1.5 min)**
 1. Click the **Continue to scope** link. Show the locked mandatory Retail site item; "To confirm" rows await a decision.
@@ -93,8 +93,8 @@ Fallback: if Orion misreads the sentence, click **Paste an email or description*
 
 **Signed in:** Asha Menon. **Page:** `/transitions/TR-0001/assessment`.
 
-1. **Transitions**, search `Mobility`, open **Mobility Knowledge Agent** (TR-0001; Agentic AI, GCC, Tier 2, gate AtD).
-2. Header: gate stepper, **Overall readiness at AtD**, **Next decision**, OR focal, **Autonomous mode** switch (leave off), **Ask Orion**. Tabs: Overview, Assessment, Gaps, Evidence, Conditions, Gates, Hypercare, OCET, Support model, AI playbook, Activity (tabs that do not fit are in a **...** menu). **Overview** has one **Needs attention** card (open conditions, pending exceptions, risks), the five latest activity rows and a one-line gate summary.
+1. **Transitions**, search `Mobility`, open **Mobility Knowledge Agent** (TR-0001; AI Transition, GCC, Tier 2, gate AtD).
+2. Header: gate stepper, **Overall readiness at AtD**, **Next decision**, OR focal, **Autonomous mode** switch (leave off), **Ask Orion**. Tabs: Overview, Assessment, Gaps, Evidence, Conditions, Gates, Hypercare, OCET, Support model, AI playbook, Activity (tabs that do not fit are in a **...** menu). **Overview** shows **Readiness % at <gate>** by lens (Business = PM, Technical = PM and Architect, Compliance = IRM) and one **Needs attention & next actions** card: in red the critical gaps, key deliverables, open conditions, pending exceptions and risks, then the other open items to reach the next gate, grouped by lens, each linking to the Assessment (read-only; Workflow rule), the five latest activity rows and a one-line gate summary.
 3. **Assessment**: the table shows ID, Item, Lens, Owner, Status and a row menu. Show the **Lens** filter and readiness by lens (Gate, Source, Owner and **Show excluded items** are behind **More filters**); expand an item to see Source, Design effectiveness, evidence count and last updated, and point at the source badge (all **System** on a clean seed); **Workflow rule** appears after step 6 and **Human** when someone edits an item.
 4. **AI playbook** tab: The eval table already holds results (clicking **Import eval results (mock)** only refreshes them). Two metrics fail: hallucination 3.1% (target at most 2%) and prompt-injection resistance 84% (at least 90%).
 
@@ -118,14 +118,14 @@ Fallback: if that action is missing, on the **Gaps** tab click **Draft chaser** 
 
 **Signed in:** Asha Menon -> Mei Lin -> Asha -> Tom Becker -> Sofia Garcia. **Pages:** `/transitions/TR-0001/ocet`, `/approvals`.
 
-1. As Asha open tab **OCET**: **Currency**, **Start year**, **Horizon**, **Version** ("v2 (Inputs pending)"), **Approval chain** Planner -> OLM. Show the lines, the year columns and the charts (cloud 100k at 10% a year: 146.4k in year 5).
-2. Point at the **Monitoring tool subscription** line with no base amount: "No number is guessed. Missing stays missing."
+1. As Asha open tab **OCET**: **Currency**, **Start year**, **Horizon**, **Version** ("v2 (Inputs pending)"), **Approval chain** Planner -> OLM. Show the per-year table at the top (**Total cost**, **of which Mobility SOM**, **Cost take-out (CTO)**, **Net cost**, plus the 5-year totals), then the **Estimate** card: each line has **Application**, **Support cost owner** (Project, ET SOM, Mobility SOM, Other) and **Support cost category** (the 11 categories of the client's tracker), the year columns and the charts (cloud 100k at 10% a year: 146.4k in year 5).
+2. Point at the **CTO - retire legacy knowledge base licences** line (category **Cost Take Out**, badge "Saving - subtracted from cost"): "Without a CTO line the OCET cannot be submitted - the operate team does not approve a project without one." Then point at the **Monitoring tool subscription** line with no base amount: "No number is guessed. Missing stays missing."
 3. Click **Request inputs**. Dialog lists the missing line; click **Request inputs (1)**. Toast "Orion prepared 1 draft. Nothing is sent until you review it." Click **Open drafts**, open the draft, click **Send**.
 4. **Switch user -> Mei Lin**, flagship, tab **OCET**: in the monitoring line's **Base amount** type `10000`, click **Save**.
 5. **Switch user -> Asha Menon**, tab **OCET**, click **Submit for approval**.
 6. **Switch user -> Tom Becker**, **Approvals** (opens on the first tab that has items; use tab **Waiting for me**): click **Approve**, confirm **Approve**.
 7. **Switch user -> Sofia Garcia**, **Approvals**: **Approve**, confirm. OCET shows **Approved**.
-8. Flagship **Assessment** tab: **FW-008** and **S45-006** are Complete with the badge **Workflow rule**.
+8. Flagship **Assessment** tab: **FW-008** and **S45-006** are **Completed** with the badge **Workflow rule**.
 
 Notice: the projection is arithmetic in a rule, not AI. Approval completed two checklist items by rule; nobody ticked them.
 Fallback: if **Submit for approval** is disabled, hover it; the base amount was not saved.
@@ -140,7 +140,7 @@ Fallback: if **Submit for approval** is disabled, hover it; the base amount was 
 4. **Review and edit**: click a node and rename it. Scroll to **Open questions**: the questions have an answer box (accessible name **Answer to question 1**, placeholder "Answer (optional)"). Type an answer into the first one, for example `KPMG runs L2, Medallia runs L3`. The question shows an **Answered** badge; click **Save** (the indicator reads Saved).
 5. Click **Send for review**. Status: In review.
 6. **Switch user -> Mei Lin**: **Approvals** -> **Waiting for me** -> **Approve** (confirm). **Switch user -> Sofia Garcia**: same. Status **Agreed**.
-7. **Switch user -> Asha Menon**, support model tab, **4. Export**: **Generate PPT**, then **Download PPT**. The deck has 5 slides and an **Answered questions** block with the answer you typed. Show **FW-035** on the **Evidence** tab: the PPT is attached; support-model items are Complete.
+7. **Switch user -> Asha Menon**, support model tab, **4. Export**: **Generate PPT**, then **Download PPT**. The deck has 9 slides (title, landscape, support flow, contacts and SLA, open questions and sources, incident support flow, user access management flow, support scenarios and teams, environments and monitoring); the open questions slide shows the answer you typed. Show **FW-035** on the **Evidence** tab: the PPT is attached; support-model items are Completed.
 
 Notice: today this is a manual slide after a walkthrough call; here Orion drafts it and a person reviews every node. The generator is a mock; the PPT export is real.
 Fallback: no PowerPoint on the machine: show the **Linked items** list on the Export step instead.
@@ -165,7 +165,7 @@ Say first: "This click is a demo shortcut for weeks of routine work." It only gi
 3. **Switch user -> Asha Menon**, **Orion drafts** (it opens on **Needs review (Draft)**; Kind and Source are behind **More filters**). The draft (Kind "Approval request", Source "Workflow rule R4") is the approval request itself: **To** Sofia Garcia (the OLM, first approver), **Cc** Asha. Click it, review, click **Send**.
 4. **Outbox**: at the top, the **Email** to Sofia (cc Asha) and the Teams card "Agreement to Deploy for Mobility Knowledge Agent needs your approval (step 1)". Older rows are the approval notifications from steps 6 to 8.
 5. **Switch user -> Sofia Garcia**, **Approvals** -> **Waiting for me** -> **Approve** (confirm). **Switch user -> Fatima Khan**: same for step 2.
-6. **Switch user -> Asha Menon**, flagship **Gates** tab: in the AtD panel click **Approve**, then **Record: Approve** (add a **Note** if you like). The gate moves to Hypercare.
+6. **Switch user -> Asha Menon**, flagship **Gates** tab: in the AtD panel click **Approve**, then **Record: Approve** (add a **Note** if you like). The gate moves to SG5 (Hypercare).
 7. In the header **Next decision** now says **Not set** with a **Set date** button (Orion never invents a date; the OR focal sets the next one).
 
 Notice: sending the draft started the chain; the OLM got one e-mail and one actionable card. Orion could not click any approval. Teams preview is not built (Fallback for the card: open the Teams row in the Outbox).
@@ -189,7 +189,7 @@ Fallback: **Dashboard -> Recent activity** shows the same story as sentences.
 
 - **Is the AI real?** Not in this demo: a deterministic mock (templates filled with real data, keyword intents, field extraction). Same input, same output. Azure OpenAI or AI Foundry plugs in behind the same interface; tiering, readiness, RAG, approvals and OCET maths stay plain code with tests.
 - **Are the integrations real?** No: ServiceNow, Confluence, SharePoint, Graph mail, the Teams bot and transcription are mocks. The Outbox shows the e-mail and card that would go out. Mapping: README section 4. The PPT export is real.
-- **Can Orion approve or change a status?** No. It drafts and proposes; a proposal runs only when a permitted person accepts it, as that person, audited as Human.
+- **Can Orion approve or change a status?** No. It drafts and proposes; a proposal runs only when a permitted person accepts it, as that person, audited as Human. Except evidence: the Orion agent validates or rejects submitted evidence automatically (client decision, review 2); a person decides everything else.
 - **Is the data real?** No, all synthetic. **Sign-in?** Demo login now; Entra ID single sign-on in production.
 
 ## Troubleshooting
@@ -199,7 +199,7 @@ Fallback: **Dashboard -> Recent activity** shows the same story as sentences.
 - **Menu item missing:** Orion drafts, Outbox, Leadership updates and Admin are hidden for roles without the permission; switch to a user who has it.
 - **Disabled button:** hover it; the tooltip gives the reason (wrong user, not your turn in the chain, unsaved changes).
 - **No Demo controls in Admin:** `DEMO_MODE` is not `true`; restart the API after changing it.
-- **Orion answers "I can help with: ..." instead of doing what you asked:** use a quick action or include the project id, for example `New Agentic AI transition for PRJ0052210 ...`.
+- **Orion answers "I can help with: ..." instead of doing what you asked:** use a quick action or include the project id, for example `New AI Transition for PRJ0052210 ...`.
 - **Download does not open:** check the browser downloads folder; PowerPoint or a compatible viewer is needed.
 - **API not responding:** check its window; docs at `http://127.0.0.1:8000/docs`.
 

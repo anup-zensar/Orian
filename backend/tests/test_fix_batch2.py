@@ -280,9 +280,18 @@ def test_r1_message_uses_the_stage_gate_not_atd(db, fresh_seed):
 # --- the next decision date does not outlive its gate ----------------------------------------------
 
 
-def test_advancing_the_gate_clears_the_next_decision_date(db, fresh_seed):
+def test_advancing_the_gate_moves_the_next_decision_date_to_the_ato_date(db, fresh_seed):
     t = db.get(Transition, "TR-0001")
     assert t.next_decision_date is not None
+    ato = t.custom_fields["ato_date"]
+    _advance(db, t, db.get(User, FOCAL), "SG5_HYPERCARE", "AtD approved")
+    assert str(t.next_decision_date) == ato  # derived: after SG4 the AtO date counts
+    db.rollback()
+
+
+def test_advancing_without_an_ato_date_leaves_no_decision_date(db, fresh_seed):
+    t = db.get(Transition, "TR-0001")
+    t.custom_fields = {k: v for k, v in t.custom_fields.items() if k != "ato_date"}
     _advance(db, t, db.get(User, FOCAL), "SG5_HYPERCARE", "AtD approved")
     assert t.next_decision_date is None
     db.rollback()
@@ -319,7 +328,7 @@ def test_leadership_risks_have_one_line_per_wording(db, fresh_seed):
 def test_ocet_totals_add_up_from_the_displayed_years():
     line = OcetLineInput(
         line_key="L1",
-        category="AI tokens / inference",
+        category="Software as a Service",
         description="x",
         base_amount=40000.0,
         growth_pct=15.0,
@@ -328,5 +337,5 @@ def test_ocet_totals_add_up_from_the_displayed_years():
     proj = project_version([line], 2026, 5)
     yearly = list(proj.lines[0].yearly.values())
     assert yearly[-1] == 79085.5
-    assert proj.lines[0].total == sum(yearly) == proj.category_grand["AI tokens / inference"]
+    assert proj.lines[0].total == sum(yearly) == proj.category_grand["Software as a Service"]
     assert proj.total == proj.lines[0].total

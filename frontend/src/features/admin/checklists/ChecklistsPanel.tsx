@@ -19,7 +19,7 @@ import { useChecklists } from '../catalogApi';
 import { ChecklistDialog } from './ChecklistDialog';
 
 const KIND_TEXT: Record<string, string> = {
-  library: 'Chosen per project type',
+  library: 'Chosen per transition type',
   portfolio_golden: 'Chosen by portfolio',
   common: 'Always included',
 };
@@ -58,7 +58,7 @@ export function ChecklistsPanel() {
                 <TableHeaderCell>Name</TableHeaderCell>
                 <TableHeaderCell>How it is used</TableHeaderCell>
                 <TableHeaderCell>Items</TableHeaderCell>
-                <TableHeaderCell>Project types</TableHeaderCell>
+                <TableHeaderCell>Transition types</TableHeaderCell>
               </TableRow>
             </TableHeader>
             <TableBody>

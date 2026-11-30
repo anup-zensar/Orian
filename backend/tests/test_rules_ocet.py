@@ -110,3 +110,94 @@ def test_formatting():
     assert format_k(-12_500) == "-12.5k"
     assert format_total_label(1_920_000) == "1.92M"
     assert format_total_label(610_510) == "610.5k"
+
+
+# --- CTO (cost take-out), our cost, net, submit rule ------------------------------------------
+def _cto_lines():
+    return [
+        OcetLineInput("L1", "3rd Party Hosting", 100.0, 0.0, support_cost_owner="ET SOM"),
+        OcetLineInput(
+            "L2", "Application Maintenance", 50.0, 0.0, support_cost_owner="Mobility SOM"
+        ),
+        OcetLineInput(
+            "L3", "Cost Take Out", 30.0, 0.0, support_cost_owner="Mobility SOM", is_saving=True
+        ),
+    ]
+
+
+def test_cost_excludes_savings_and_net_subtracts_them():
+    proj = project_version(_cto_lines(), 2027, 2, our_owners=["Mobility SOM"])
+    assert proj.total == 300 and proj.grand_total_by_year == {2027: 150, 2028: 150}
+    assert list(proj.category_totals) == ["3rd Party Hosting", "Application Maintenance"]
+    assert proj.cto_by_year == {2027: 30, 2028: 30} and proj.cto_total == 60
+    assert proj.net_by_year == {2027: 120, 2028: 120} and proj.net_total == 240
+    # our cost = cost lines of the "ours" owner only (the saving line is not cost)
+    assert proj.our_cost_by_year == {2027: 50, 2028: 50} and proj.our_cost_total == 100
+
+
+def test_our_cost_is_zero_without_an_ours_owner():
+    proj = project_version(_cto_lines(), 2027, 2)
+    assert proj.our_cost_total == 0 and proj.net_total == 240
+
+
+def test_submit_refused_without_a_cto_amount():
+    from app.rules.ocet import CTO_REQUIRED_REASON, submit_blockers
+
+    assert submit_blockers(_cto_lines()) == []
+    no_cto = [ln for ln in _cto_lines() if not ln.is_saving]
+    assert submit_blockers(no_cto) == [CTO_REQUIRED_REASON]
+    zero = [*no_cto, OcetLineInput("L9", "Cost Take Out", 0.0, 0.0, is_saving=True)]
+    assert submit_blockers(zero) == [CTO_REQUIRED_REASON]
+    missing = [*no_cto, OcetLineInput("L9", "Cost Take Out", None, 0.0, is_saving=True)]
+    assert submit_blockers(missing) == [CTO_REQUIRED_REASON]
+    assert CTO_REQUIRED_REASON.startswith("Add a Cost Take Out (CTO) line with an amount")
+
+
+def test_variance_marks_saving_rows_and_gives_cto_and_net_deltas():
+    def cto(base):
+        return OcetLineInput("L9", "Cost Take Out", base, 0.0, {}, "retire", "", True)
+
+    prev = project_version([_line(base=100, growth=0), cto(30)], 2027, 2)
+    cur = project_version([_line(base=120, growth=0), cto(50)], 2027, 2)
+    var = variance(prev, cur)
+    rows = {r.key: r for r in var.by_line}
+    assert rows["L9"].is_saving and not rows["L1"].is_saving
+    assert var.total_abs == pytest.approx(40)  # gross cost only
+    assert var.cto_abs == pytest.approx(40)
+    assert var.net_abs == pytest.approx(0)
+    removed = variance(cur, project_version([_line(base=120, growth=0)], 2027, 2))
+    assert {r.key: r.is_saving for r in removed.by_line}["L9"] is True
+    assert variance(None, cur).cto_abs == pytest.approx(100)
+
+
+def test_orion_explanation_never_blames_a_cto_line():
+    from app.services.mock.ai_ocet import explain_ocet_change
+
+    diff = {
+        "version": 2,
+        "previous_version": 1,
+        "currency": "USD",
+        "total": 200.0,
+        "total_abs": 50.0,
+        "total_pct": 33.3,
+        "by_category": [{"category": "Cost Take Out", "abs_change": 50.0, "current_total": 200.0}],
+        "by_line": [
+            {
+                "line_key": "L7",
+                "category": "Cost Take Out",
+                "description": "CTO big",
+                "abs_change": 90.0,
+                "status": "changed",
+                "is_saving": True,
+            },
+            {
+                "line_key": "L8",
+                "category": "Cost Take Out",
+                "description": "Cost line",
+                "abs_change": 50.0,
+                "status": "changed",
+                "is_saving": False,
+            },
+        ],
+    }
+    assert "mainly Cost line" in explain_ocet_change(diff)

@@ -40,6 +40,7 @@ import { statusColor } from '../status';
 import { SplitLayout } from '../../../components/layout/SplitLayout';
 import { LandscapeCanvas, type CanvasSelection } from './LandscapeCanvas';
 import { LandscapePanels } from './LandscapePanels';
+import { SupportFlowPanels } from './SupportFlowPanels';
 import { useLeaveGuard } from '../../ocet/useLeaveGuard';
 
 const useStyles = makeStyles({
@@ -467,6 +468,7 @@ export function ReviewStep(props: {
         }
         drafting={draftQ.isPending}
       />
+      <SupportFlowPanels landscape={draft} editable={editable} onPatch={patch} />
     </div>
   );
 }

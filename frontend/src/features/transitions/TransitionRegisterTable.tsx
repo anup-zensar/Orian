@@ -3,6 +3,7 @@
 // "show in list"); the same column definitions feed the on-screen table and the CSV download.
 import { useMemo, useState, type MouseEvent, type ReactNode } from 'react';
 import {
+  Badge,
   Button,
   Caption1,
   Menu,
@@ -208,7 +209,16 @@ function useColumns(): Column[] {
       id: 'gate',
       label: 'Gate',
       text: (t) => t.current_gate_short,
-      cell: (t) => t.current_gate_short,
+      cell: (t) => (
+        <div className={s.cell}>
+          <span>{t.current_gate_short}</span>
+          {t.status === 'Closed' && (
+            <Badge appearance="filled" color="subtle" size="small">
+              Closed
+            </Badge>
+          )}
+        </div>
+      ),
       sort: (t) => gateOrder.indexOf(t.current_gate),
       nowrap: true,
     },
@@ -223,7 +233,7 @@ function useColumns(): Column[] {
     })),
     {
       id: 'readiness',
-      label: 'Readiness',
+      label: 'Readiness %',
       text: (t) =>
         `${t.overall_readiness}% (${LENSES.map((l) => `${l} ${t.lens_readiness[l]}%`).join(', ')})`,
       sort: (t) => t.overall_readiness,
@@ -245,6 +255,34 @@ function useColumns(): Column[] {
           <Caption1>{t.open_gaps} open</Caption1>
         </div>
       ),
+    },
+    {
+      id: 'status',
+      label: 'Status',
+      text: (t) => (t.status === 'Closed' ? 'Closed' : 'Active'),
+      cell: (t) => (t.status === 'Closed' ? 'Closed' : 'Active'),
+      csvOnly: true,
+    },
+    ...(['Business', 'Technical', 'Compliance'] as Lens[]).map((lens): Column => ({
+      id: `readiness_${lens}`,
+      label: `${lens} readiness %`,
+      text: (t) => String(t.lens_readiness[lens]),
+      cell: (t) => String(t.lens_readiness[lens]),
+      csvOnly: true,
+    })),
+    {
+      id: 'open_gaps',
+      label: 'Open gaps',
+      text: (t) => String(t.open_gaps),
+      cell: (t) => String(t.open_gaps),
+      csvOnly: true,
+    },
+    {
+      id: 'next_decision',
+      label: 'Next decision date',
+      text: (t) => (t.next_decision_date ? formatDate(t.next_decision_date) : ''),
+      cell: (t) => (t.next_decision_date ? formatDate(t.next_decision_date) : '–'),
+      csvOnly: true,
     },
     { id: 'focal', label: 'OR focal', text: (t) => t.or_focal.name, cell: (t) => t.or_focal.name },
     {

@@ -72,7 +72,14 @@ from app.models import (
     User,
 )
 from app.permissions import DENIAL_REASONS, Perm, has_perm
-from app.rules.constants import DONE_STATUSES, GATE_ORDER, GATE_SHORT, GATES, NA_STATUSES
+from app.rules.constants import (
+    DONE_STATUSES,
+    GATE_ORDER,
+    GATE_SHORT,
+    GATES,
+    NA_STATUSES,
+    gate_aliases,
+)
 from app.schemas.orion import (
     EXTRACT_MAX_CHARS,
     ChatContext,
@@ -443,9 +450,7 @@ def _gate_code(db: Session, words: str) -> str | None:
 
     wanted = " ".join((words or "").lower().split())
     for g in reference(db).get("gates", []):
-        short = g.get("short", "").lower()
-        # "SG4 (AtD)" is also known as "AtD" (the text inside the brackets)
-        names = (g["code"].lower(), short, *re.findall(r"\(([^)]+)\)", short))
+        names = gate_aliases(g["code"], g.get("short", ""))
         if wanted and wanted in names:
             return str(g["code"])
     return None

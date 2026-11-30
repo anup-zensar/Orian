@@ -20,7 +20,7 @@ class ServiceNowProjectOut(BaseModel):
 
     project_id: str
     name: str
-    project_type: str | None = None
+    servicenow_project_type: str | None = None  # prefills the 'Project type' additional field
     investment_type: str | None = None
     delivery_method: str | None = None
     portfolio: str | None = None

@@ -418,7 +418,10 @@ def test_storyline_step_3_end_to_end(client, headers, db, fresh_seed):
         json={
             "name": p["name"],
             "servicenow_project_id": p["project_id"],
-            "project_type": p["project_type"],
+            # CR-04: ServiceNow gives the project type (IT Project ...); the OR focal picks the
+            # transition type (AI for the flagship-like project).
+            "project_type": "Agentic AI",
+            "custom_fields": {"servicenow_project_type": p["servicenow_project_type"]},
             "portfolio": p["portfolio"],
             "region": p["region"],
             "market": p["market"],

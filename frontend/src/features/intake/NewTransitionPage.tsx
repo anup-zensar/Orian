@@ -58,11 +58,12 @@ import { emptyValue, fromApiValue, isEmptyValue, toApiValue, type FieldValue } f
 const schema = z.object({
   name: z.string().trim().min(1, 'Name is required').max(200),
   servicenow_project_id: z.string(),
-  project_type: z.string().min(1, 'Project type is required'),
+  project_type: z.string().min(1, 'Transition type is required'),
   portfolio: z.string().min(1, 'Portfolio is required'),
   region: z.string().min(1, 'Region is required'),
   market: z.string(),
   sites: z.array(z.object({ site_id: z.string(), site_key: z.string() })),
+  // Hidden by default (client review); an Admin can show them again, or require one for a type.
   audience: z.string(),
   write_actions: z.string(),
   sensitive_data: z.string(),
@@ -75,7 +76,6 @@ const schema = z.object({
   architect_user_id: z.string(),
   olm_user_id: z.string(),
   irm_user_id: z.string(),
-  next_decision_date: z.string(),
   /** Values of the custom fields ("Additional details"), by field key. */
   custom: z.record(z.string(), z.custom<FieldValue>()),
 });
@@ -120,7 +120,7 @@ function makeSchema(config: IntakeConfig) {
       const message =
         field.required_mode === 'always'
           ? `${field.label} is required`
-          : 'Required for this project type';
+          : 'Required for this transition type';
       ctx.addIssue({
         code: 'custom',
         path: field.builtin ? [key] : ['custom', key],
@@ -264,7 +264,7 @@ function AutoScopePanel(props: { control: Control<FormValues>; reference: Refere
     <SectionCard title="Auto-scope">
       <div className={s.stack}>
         <Body1 style={{ fontWeight: tokens.fontWeightSemibold }}>
-          {flavour || 'Choose project type, portfolio and region'}
+          {flavour || 'Choose transition type, portfolio and region'}
         </Body1>
         <Caption1>Checklists that will apply</Caption1>
         <ul className={s.list}>
@@ -322,7 +322,6 @@ const SIMPLE_KEYS: SimpleKey[] = [
   'architect_user_id',
   'olm_user_id',
   'irm_user_id',
-  'next_decision_date',
 ];
 
 const SOURCE_LABEL: Record<string, string> = {
@@ -498,7 +497,6 @@ function IntakeForm(props: {
       architect_user_id: pick('ARCHITECT', 'U11'),
       olm_user_id: pick('OLM', 'U12'),
       irm_user_id: pick('IRM', 'U14'),
-      next_decision_date: '',
       custom,
     };
     if (!orion) return base;
@@ -586,6 +584,39 @@ function IntakeForm(props: {
     return !!f && fieldState(f, projectType, portfolio).applies;
   };
   const shownCustom = customFields.filter((f) => shown(f.key));
+  // Custom fields of the 'Transition details' section sit in the same list as the built-in fields
+  // (those placed before the transition type come first); the rest go under 'Additional details'.
+  const inDetails = (f: IntakeFieldRef) => !f.section || f.section === 'Transition details';
+  const typeOrder = fieldOf('project_type')?.sort_order ?? 0;
+  const beforeType = (f: IntakeFieldRef) => f.sort_order < typeOrder;
+  const detailsCustom = shownCustom.filter(inDetails);
+  const otherCustom = shownCustom.filter((f) => !inDetails(f));
+  const renderCustom = (f: IntakeFieldRef) => {
+    const info = decor(f.key);
+    return (
+      <div
+        key={f.key}
+        className={f.type === 'textarea' || f.type === 'multiselect' ? s.full : undefined}
+      >
+        <DynamicField
+          field={f}
+          users={users}
+          value={allValues.custom?.[f.key] as FieldValue | undefined}
+          onChange={(value) => {
+            clearAi(f.key);
+            setValue(`custom.${f.key}`, value, {
+              shouldDirty: true,
+              shouldValidate: formState.isSubmitted,
+            });
+          }}
+          required={info.required}
+          marker={'marker' in info ? info.marker : undefined}
+          hint={info.hint}
+          error={formState.errors.custom?.[f.key]?.message}
+        />
+      </div>
+    );
+  };
 
   const isEmpty = (name: string) => {
     if (name === 'sites')
@@ -679,8 +710,12 @@ function IntakeForm(props: {
           if (v && (!valid || valid.includes(v)))
             setValue(k, v, { shouldDirty: true, shouldValidate: true });
         };
+        const setCustom = (key: string, v: string | null | undefined) => {
+          if (v && choices(key).some((o) => o.value === v))
+            setValue(`custom.${key}`, v, { shouldDirty: true, shouldValidate: true });
+        };
         set('name', p.name);
-        set('project_type', p.project_type, 'project_type');
+        setCustom('servicenow_project_type', p.servicenow_project_type);
         set('investment_type', p.investment_type, 'investment_type');
         set('delivery_method', p.delivery_method, 'delivery_method');
         set('portfolio', p.portfolio, 'portfolio');
@@ -750,7 +785,6 @@ function IntakeForm(props: {
       architect_user_id: v.architect_user_id || null,
       olm_user_id: v.olm_user_id || null,
       irm_user_id: v.irm_user_id || null,
-      next_decision_date: v.next_decision_date || null,
       custom_fields: customValues,
     };
     send(body);
@@ -851,6 +885,7 @@ function IntakeForm(props: {
                     </MessageBar>
                   </div>
                 )}
+                {detailsCustom.filter(beforeType).map(renderCustom)}
                 {select('project_type')}
                 {select('portfolio')}
                 {select('region')}
@@ -974,54 +1009,12 @@ function IntakeForm(props: {
                 {select('architect_user_id')}
                 {select('olm_user_id')}
                 {select('irm_user_id')}
-                {shown('next_decision_date') && (
-                  <Field
-                    label={
-                      <>
-                        {label('next_decision_date', 'Next decision date')}
-                        {decor('next_decision_date').marker}
-                      </>
-                    }
-                    hint={hintOf(decor('next_decision_date').hint)}
-                    required={decor('next_decision_date').required}
-                  >
-                    <Input type="date" {...bind('next_decision_date')} />
-                  </Field>
-                )}
+                {detailsCustom.filter((f) => !beforeType(f)).map(renderCustom)}
               </FormGrid>
             </SectionCard>
-            {shownCustom.length > 0 && (
+            {otherCustom.length > 0 && (
               <SectionCard title="Additional details">
-                <FormGrid>
-                  {shownCustom.map((f) => {
-                    const info = decor(f.key);
-                    return (
-                      <div
-                        key={f.key}
-                        className={
-                          f.type === 'textarea' || f.type === 'multiselect' ? s.full : undefined
-                        }
-                      >
-                        <DynamicField
-                          field={f}
-                          users={users}
-                          value={allValues.custom?.[f.key] as FieldValue | undefined}
-                          onChange={(value) => {
-                            clearAi(f.key);
-                            setValue(`custom.${f.key}`, value, {
-                              shouldDirty: true,
-                              shouldValidate: formState.isSubmitted,
-                            });
-                          }}
-                          required={info.required}
-                          marker={'marker' in info ? info.marker : undefined}
-                          hint={info.hint}
-                          error={formState.errors.custom?.[f.key]?.message}
-                        />
-                      </div>
-                    );
-                  })}
-                </FormGrid>
+                <FormGrid>{otherCustom.map(renderCustom)}</FormGrid>
               </SectionCard>
             )}
             <Toolbar align="end" className={s.actions}>
@@ -1180,7 +1173,7 @@ export function NewTransitionPage() {
     <>
       <PageHeader
         title="New transition"
-        subtitle="Start a transition. The checklists that apply are assembled from the project type and portfolio."
+        subtitle="Start a transition. The checklists that apply are assembled from the transition type and portfolio."
       />
       {err ? (
         <ErrorState error={err} />

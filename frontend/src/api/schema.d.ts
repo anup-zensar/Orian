@@ -263,7 +263,7 @@ export interface paths {
          *     audience / write_actions / sensitive_data and ``body.answers``; client-supplied tiers are not
          *     accepted.
          *
-         *     403 without PROPOSE_TIER; 404 unknown id; 409 "Tiering applies to AI project types only" when the
+         *     403 without PROPOSE_TIER; 404 unknown id; 409 "Tiering applies to AI transition types only" when the
          *     project type does not require tiering; 409 "Tier already confirmed – IRM must change it" when the
          *     tier is already Confirmed (the OR focal may not overwrite a confirmed tier).
          *     Upserts TierAssessment (answers, proposed_tier, rationale, proposed_by = user), sets
@@ -558,15 +558,39 @@ export interface paths {
          *
          *     * 403 without ``Perm.MANAGE_EVIDENCE``; 404 unknown transition or ``item_id`` not a TransitionItem of
          *       this transition.
-         *     * 422: ``Document``/``Recording`` need a file (or url); ``Link`` needs ``url``; ``Email sign-off`` needs
-         *       ``text``; ``Generated`` is system-only and is rejected here.
+         *     * 422: ``Document``/``Recording``/``Image`` need a file (``Document`` also accepts a url); ``Link``
+         *       needs ``url``; ``Email sign-off`` needs ``text``; system-only types are rejected here.
          *     * A file is saved through ``DocumentStore.save(transition_id, filename, bytes)``; ``url`` of the record
          *       becomes the fake SharePoint URL it returns and ``file_path`` the storage path. Links store ``url``
          *       as given (no file, ``has_file`` false).
-         *     * Creates Evidence ``EVD-nnn`` (``next_id``) with status "Submitted", ``submitted_by`` = user and one
-         *       AuditEvent (entity "Evidence", action "created", Human). Returns 201 with ``EvidenceOut``.
+         *     * Creates Evidence ``EVD-nnn`` (``next_id``), ``submitted_by`` = user and an AuditEvent (action
+         *       "created", Human); then the Orion agent validates it at once: status Accepted ("Validated") or
+         *       Rejected with the reason in ``review_note`` (AuditEvent "validated"/"rejected", Orion agent; the
+         *       submitter is notified of a rejection). Returns 201 with ``EvidenceOut``.
          */
         post: operations["add_evidence_api_v1_transitions__transition_id__evidence_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/evidence/{evidence_id}/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Validate Evidence
+         * @description Run the Orion check again for a Submitted row (Orion agent; audit "validated"/"rejected").
+         *     Needs ``Perm.MANAGE_EVIDENCE`` on the transition. 404 unknown evidence, 409 when it is already
+         *     Validated or Rejected (submit again instead).
+         */
+        post: operations["validate_evidence_api_v1_evidence__evidence_id__validate_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -584,7 +608,7 @@ export interface paths {
         put?: never;
         /**
          * Review Evidence
-         * @description Accept or Reject evidence (spec 8.7 d). The required permission depends on the linked item's
+         * @description API-only override (no screen uses it): the Orion agent validates evidence on upload. The required permission depends on the linked item's
          *     lens: OR focal (``Perm.REVIEW_EVIDENCE_BT``) for Business/Technical items and evidence without an item,
          *     IRM (``Perm.REVIEW_EVIDENCE_C``) for Compliance items.
          *
@@ -1486,7 +1510,7 @@ export interface paths {
         put?: never;
         /**
          * Generate Pptx
-         * @description Build the 5-slide .pptx (python-pptx, spec 10.6.2), store it as Evidence type "Generated"
+         * @description Build the 9-slide .pptx (python-pptx, spec 10.6.2), store it as Evidence type "Document"
          *     linked to FW-035 and return the download path (/evidence/<id>/download).
          *
          *     403 without permission; 404 unknown id; 409 when there is no landscape. Any status allowed;
@@ -3795,6 +3819,11 @@ export interface components {
              */
             status: "added" | "removed" | "changed" | "same";
             /**
+             * Is Saving
+             * @default false
+             */
+            is_saving: boolean;
+            /**
              * From Yearly
              * @default []
              */
@@ -4245,6 +4274,19 @@ export interface components {
             /** Item Sources */
             item_sources: string[];
         };
+        /** EnvironmentIO */
+        EnvironmentIO: {
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            /**
+             * Url
+             * @default
+             */
+            url: string;
+        };
         /**
          * ErrorOut
          * @description Error body for 401/403/404/409/422 (see app.errors).
@@ -4501,6 +4543,8 @@ export interface components {
             reviewed_at: string | null;
             /** Review Note */
             review_note: string | null;
+            /** Validated By Orion */
+            validated_by_orion: boolean;
             /**
              * Created At
              * Format: date-time
@@ -4707,6 +4751,27 @@ export interface components {
              * @default Changes affect new transitions; existing transitions keep their items.
              */
             notice: string;
+        };
+        /**
+         * FlowStepIO
+         * @description One step of an incident or user-access flow. ``owner`` is the lane (who does it).
+         */
+        FlowStepIO: {
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /**
+             * Owner
+             * @default
+             */
+            owner: string;
+            /**
+             * Detail
+             * @default
+             */
+            detail: string;
         };
         /** FormField */
         FormField: {
@@ -5697,6 +5762,16 @@ export interface components {
             owner: components["schemas"]["PersonRef"] | null;
             /** Linked Module */
             linked_module: string | null;
+            /** Requires Evidence */
+            requires_evidence: boolean;
+            /** Key Deliverable */
+            key_deliverable: boolean;
+            /** Keywords */
+            keywords: string;
+            /** Depends On */
+            depends_on: string[];
+            /** Blocked By */
+            blocked_by: string[];
             /** Evidence Count */
             evidence_count: number;
             /** Open Condition Id */
@@ -5741,6 +5816,11 @@ export interface components {
             na_reason?: string | null;
             /** @description Required when status is 'Compliant with conditions' */
             condition?: components["schemas"]["ItemConditionIn"] | null;
+            /**
+             * Depends On
+             * @description Playbook ids of the items that must be done first (OR focal / IRM)
+             */
+            depends_on?: string[] | null;
         };
         /**
          * KpiTileOut
@@ -5829,6 +5909,59 @@ export interface components {
              * @default []
              */
             sources: components["schemas"]["SourceIO"][];
+            /**
+             * Support Mode
+             * @default components
+             * @enum {string}
+             */
+            support_mode: "components" | "third_party";
+            /**
+             * @default {
+             *       "name": "",
+             *       "contact": ""
+             *     }
+             */
+            third_party: components["schemas"]["ThirdPartyIO"];
+            /**
+             * Incident Flow
+             * @default []
+             */
+            incident_flow: components["schemas"]["FlowStepIO"][];
+            /**
+             * Routing
+             * @default []
+             */
+            routing: components["schemas"]["RoutingIO"][];
+            /**
+             * Ticket Fields
+             * @default []
+             */
+            ticket_fields: string[];
+            /**
+             * Uam Flow
+             * @default []
+             */
+            uam_flow: components["schemas"]["FlowStepIO"][];
+            /**
+             * Environments
+             * @default []
+             */
+            environments: components["schemas"]["EnvironmentIO"][];
+            /**
+             * Proactive Alerts
+             * @default []
+             */
+            proactive_alerts: string[];
+            /**
+             * Solution Overview
+             * @default
+             */
+            solution_overview: string;
+            /**
+             * Support Scenarios
+             * @default []
+             */
+            support_scenarios: components["schemas"]["ScenarioIO"][];
         };
         /**
          * LandscapeOut
@@ -5885,6 +6018,59 @@ export interface components {
              * @default []
              */
             sources: components["schemas"]["SourceIO"][];
+            /**
+             * Support Mode
+             * @default components
+             * @enum {string}
+             */
+            support_mode: "components" | "third_party";
+            /**
+             * @default {
+             *       "name": "",
+             *       "contact": ""
+             *     }
+             */
+            third_party: components["schemas"]["ThirdPartyIO"];
+            /**
+             * Incident Flow
+             * @default []
+             */
+            incident_flow: components["schemas"]["FlowStepIO"][];
+            /**
+             * Routing
+             * @default []
+             */
+            routing: components["schemas"]["RoutingIO"][];
+            /**
+             * Ticket Fields
+             * @default []
+             */
+            ticket_fields: string[];
+            /**
+             * Uam Flow
+             * @default []
+             */
+            uam_flow: components["schemas"]["FlowStepIO"][];
+            /**
+             * Environments
+             * @default []
+             */
+            environments: components["schemas"]["EnvironmentIO"][];
+            /**
+             * Proactive Alerts
+             * @default []
+             */
+            proactive_alerts: string[];
+            /**
+             * Solution Overview
+             * @default
+             */
+            solution_overview: string;
+            /**
+             * Support Scenarios
+             * @default []
+             */
+            support_scenarios: components["schemas"]["ScenarioIO"][];
         };
         /** LaunchOut */
         LaunchOut: {
@@ -6232,6 +6418,36 @@ export interface components {
             total_abs: number;
             /** Total Pct */
             total_pct: number | null;
+            /**
+             * From Cto Total
+             * @default 0
+             */
+            from_cto_total: number;
+            /**
+             * To Cto Total
+             * @default 0
+             */
+            to_cto_total: number;
+            /**
+             * Cto Abs
+             * @default 0
+             */
+            cto_abs: number;
+            /**
+             * From Net Total
+             * @default 0
+             */
+            from_net_total: number;
+            /**
+             * To Net Total
+             * @default 0
+             */
+            to_net_total: number;
+            /**
+             * Net Abs
+             * @default 0
+             */
+            net_abs: number;
         };
         /** OcetCurrentVersionOut */
         OcetCurrentVersionOut: {
@@ -6293,6 +6509,13 @@ export interface components {
             /** Category */
             category: string;
             /**
+             * Application
+             * @default
+             */
+            application: string;
+            /** Support Cost Owner */
+            support_cost_owner?: string | null;
+            /**
              * Description
              * @default
              */
@@ -6339,6 +6562,21 @@ export interface components {
             line_key: string;
             /** Category */
             category: string;
+            /**
+             * Application
+             * @default
+             */
+            application: string;
+            /**
+             * Support Cost Owner
+             * @default
+             */
+            support_cost_owner: string;
+            /**
+             * Is Saving
+             * @default false
+             */
+            is_saving: boolean;
             /** Description */
             description: string;
             /** Vendor */
@@ -6396,6 +6634,41 @@ export interface components {
             grand_total_by_year: components["schemas"]["YearAmount"][];
             /** Total */
             total: number;
+            /**
+             * Our Cost Label
+             * @default
+             */
+            our_cost_label: string;
+            /**
+             * Our Cost By Year
+             * @default []
+             */
+            our_cost_by_year: components["schemas"]["YearAmount"][];
+            /**
+             * Our Cost Total
+             * @default 0
+             */
+            our_cost_total: number;
+            /**
+             * Cto By Year
+             * @default []
+             */
+            cto_by_year: components["schemas"]["YearAmount"][];
+            /**
+             * Cto Total
+             * @default 0
+             */
+            cto_total: number;
+            /**
+             * Net By Year
+             * @default []
+             */
+            net_by_year: components["schemas"]["YearAmount"][];
+            /**
+             * Net Total
+             * @default 0
+             */
+            net_total: number;
             /** Total Label */
             total_label: string;
             variance: components["schemas"]["VarianceOut"];
@@ -6425,6 +6698,16 @@ export interface components {
             default_growth_pct: {
                 [key: string]: number;
             };
+            /**
+             * Cost Owners
+             * @default []
+             */
+            cost_owners: string[];
+            /**
+             * Saving Categories
+             * @default []
+             */
+            saving_categories: string[];
         };
         /** OcetSaveIn */
         OcetSaveIn: {
@@ -6952,6 +7235,21 @@ export interface components {
             /** Linked Module */
             linked_module?: string | null;
             /**
+             * Requires Evidence
+             * @default false
+             */
+            requires_evidence: boolean;
+            /**
+             * Key Deliverable
+             * @default false
+             */
+            key_deliverable: boolean;
+            /**
+             * Keywords
+             * @default
+             */
+            keywords: string;
+            /**
              * Notice
              * @default Changes affect new transitions; existing transitions keep their items.
              */
@@ -7026,6 +7324,21 @@ export interface components {
             default_owner_role?: string | null;
             /** Linked Module */
             linked_module?: ("OCET" | "SUPPORT_MODEL") | null;
+            /**
+             * Requires Evidence
+             * @default false
+             */
+            requires_evidence: boolean;
+            /**
+             * Key Deliverable
+             * @default false
+             */
+            key_deliverable: boolean;
+            /**
+             * Keywords
+             * @default
+             */
+            keywords: string;
         };
         /**
          * PlaybookItemUpdateIn
@@ -7061,6 +7374,12 @@ export interface components {
              * @default true
              */
             active: boolean;
+            /** Requires Evidence */
+            requires_evidence?: boolean | null;
+            /** Key Deliverable */
+            key_deliverable?: boolean | null;
+            /** Keywords */
+            keywords?: string | null;
         };
         /** PortfolioAdminOut */
         PortfolioAdminOut: {
@@ -7988,6 +8307,40 @@ export interface components {
             olm: components["schemas"]["PersonRef"] | null;
             irm: components["schemas"]["PersonRef"] | null;
         };
+        /** RoutingIO */
+        RoutingIO: {
+            /**
+             * Issue Type
+             * @default
+             */
+            issue_type: string;
+            /**
+             * Team
+             * @default
+             */
+            team: string;
+        };
+        /**
+         * ScenarioIO
+         * @description Support scenario: what breaks, which team supports it, who to contact (a suggestion).
+         */
+        ScenarioIO: {
+            /**
+             * Scenario
+             * @default
+             */
+            scenario: string;
+            /**
+             * Team
+             * @default
+             */
+            team: string;
+            /**
+             * Contact
+             * @default To be confirmed with the team
+             */
+            contact: string;
+        };
         /** ScopeCountsOut */
         ScopeCountsOut: {
             /** Framework */
@@ -8092,8 +8445,8 @@ export interface components {
             project_id: string;
             /** Name */
             name: string;
-            /** Project Type */
-            project_type?: string | null;
+            /** Servicenow Project Type */
+            servicenow_project_type?: string | null;
             /** Investment Type */
             investment_type?: string | null;
             /** Delivery Method */
@@ -8314,6 +8667,19 @@ export interface components {
             type: "text";
             /** Text */
             text: string;
+        };
+        /** ThirdPartyIO */
+        ThirdPartyIO: {
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            /**
+             * Contact
+             * @default
+             */
+            contact: string;
         };
         /**
          * ThresholdsDoc
@@ -9058,6 +9424,16 @@ export interface components {
             total_abs: number;
             /** Total Pct */
             total_pct: number | null;
+            /**
+             * Cto Abs
+             * @default 0
+             */
+            cto_abs: number;
+            /**
+             * Net Abs
+             * @default 0
+             */
+            net_abs: number;
             /** By Category */
             by_category: components["schemas"]["VarianceRowOut"][];
             /** By Line */
@@ -9084,6 +9460,11 @@ export interface components {
              * @enum {string}
              */
             status: "added" | "removed" | "changed" | "same";
+            /**
+             * Is Saving
+             * @default false
+             */
+            is_saving: boolean;
         };
         /**
          * WorkItemOut
@@ -10061,6 +10442,39 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvidenceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    validate_evidence_api_v1_evidence__evidence_id__validate_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Demo-User"?: string | null;
+            };
+            path: {
+                evidence_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -15,6 +15,7 @@ import { ErrorState } from '../../../components/ErrorState';
 import { LoadingState } from '../../../components/LoadingState';
 import { PageHeader } from '../../../components/PageHeader';
 import { SectionCard } from '../../../components/SectionCard';
+import { useApiErrorToast } from '../../../hooks/useApiErrorToast';
 import { useTransition } from '../../transition/api';
 import {
   useConditions,
@@ -23,6 +24,8 @@ import {
   useRisks,
   type ConditionRow,
 } from '../../records/api';
+import { DependencyDialog } from '../../records/DependencyDialog';
+import { usePatchDependsOn, type ItemOut } from '../api';
 import {
   CloseConditionDialog,
   CreateConditionDialog,
@@ -31,7 +34,7 @@ import {
 } from '../../records/ConditionDialogs';
 import { GuardedButton } from '../../records/common';
 import { useRecordStyles, usePerm, useUrlParams } from '../../records/hooks';
-import { useOptionLabel } from '../../reference/options';
+import { itemStatusList, useOptionLabel } from '../../reference/options';
 import type { TabProps } from '../types';
 
 function Head({
@@ -76,6 +79,14 @@ export function ConditionsTab({ transitionId }: TabProps) {
   const manageRisk = usePerm('manage_risks', transitionId);
   const [closing, setClosing] = useState<ConditionRow | null>(null);
   const [riskOpen, setRiskOpen] = useState(false);
+  const [depOpen, setDepOpen] = useState(false);
+  const patchDeps = usePatchDependsOn(transitionId);
+  const showError = useApiErrorToast();
+  const allItems = items.data?.items as ItemOut[] | undefined;
+  const byId = new Map((allItems ?? []).map((i) => [i.item_id, i]));
+  const deps = (allItems ?? []).flatMap((i) =>
+    (i.depends_on ?? []).map((p) => ({ item: i, prereq: p })),
+  );
 
   const condOpen = params.get('new') === '1';
   const excOpen = params.get('exception') === '1';
@@ -149,6 +160,70 @@ export function ConditionsTab({ transitionId }: TabProps) {
                     </TableCell>
                   </TableRow>
                 ))}
+              </TableBody>
+            </Table>
+          </DataTable>
+        )}
+      </SectionCard>
+
+      <SectionCard
+        title="Item dependencies"
+        actions={
+          <GuardedButton reason={manageCond.reason} onClick={() => setDepOpen(true)}>
+            Add dependency
+          </GuardedButton>
+        }
+      >
+        {items.isPending ? (
+          <LoadingState rows={2} />
+        ) : items.isError ? (
+          <ErrorState error={items.error} />
+        ) : deps.length === 0 ? (
+          <EmptyState message="No item dependencies. Add one to make an item wait for another." />
+        ) : (
+          <DataTable label="Item dependencies table">
+            <Table aria-label="Item dependencies" size="small" style={{ minWidth: 520 }}>
+              <Head
+                cols={['Item', 'Needs first', 'Prerequisite status', '']}
+                widths={[undefined, undefined, 140, 90]}
+                stickyEnd={s.stickyEnd}
+              />
+              <TableBody>
+                {deps.map(({ item: it, prereq }) => {
+                  const pre = byId.get(prereq);
+                  return (
+                    <TableRow key={`${it.item_id}>${prereq}`}>
+                      <TableCell>
+                        {it.item_id} – {it.title}
+                      </TableCell>
+                      <TableCell>
+                        {prereq}
+                        {pre ? ` – ${pre.title}` : ''}
+                      </TableCell>
+                      <TableCell>
+                        {pre ? optionLabel(itemStatusList(pre.lens), pre.status) : '–'}
+                      </TableCell>
+                      <TableCell className={s.stickyEnd}>
+                        <GuardedButton
+                          size="small"
+                          reason={manageCond.reason}
+                          disabled={patchDeps.isPending}
+                          onClick={() =>
+                            patchDeps.mutate(
+                              {
+                                transitionItemId: it.id,
+                                depends_on: (it.depends_on ?? []).filter((x) => x !== prereq),
+                              },
+                              { onError: showError },
+                            )
+                          }
+                        >
+                          Remove
+                        </GuardedButton>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
               </TableBody>
             </Table>
           </DataTable>
@@ -256,6 +331,13 @@ export function ConditionsTab({ transitionId }: TabProps) {
           items={items.data?.items}
           initialItem={item}
           onClose={closeUrlDialog}
+        />
+      )}
+      {depOpen && (
+        <DependencyDialog
+          transitionId={transitionId}
+          items={allItems}
+          onClose={() => setDepOpen(false)}
         />
       )}
       {closing && (

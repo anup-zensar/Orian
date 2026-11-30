@@ -43,7 +43,7 @@ router = APIRouter(tags=["reference"])
 # from the option lists (``_enums``).
 ENUMS = EnumsOut(
     severities=list(SEVERITIES),
-    evidence_types=["Document", "Link", "Email sign-off", "Recording", "Generated"],
+    evidence_types=["Document", "Link", "Email sign-off", "Recording", "Image"],
     evidence_statuses=["Submitted", "Accepted", "Rejected"],
     action_statuses=["Open", "In progress", "Done", "Cancelled"],
     action_priorities=["High", "Medium", "Low"],
@@ -123,6 +123,7 @@ def _ocet(db: Session, base: dict[str, Any]) -> dict[str, Any]:
         "pricing_basis", []
     )
     out["currencies"] = cfg.option_values(db, "ocet_currencies") or base.get("currencies", [])
+    out["cost_owners"] = cfg.option_values(db, "ocet_cost_owners") or base.get("cost_owners", [])
     out["default_horizon_years"] = t["default_horizon_years"]
     if categories:
         out["default_growth_pct"] = {

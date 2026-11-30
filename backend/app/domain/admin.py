@@ -51,7 +51,18 @@ from app.schemas.admin import (
 
 MOCK_ROLE = "CISO_BISO"  # the mocked approval role (IRM acts for it in demo mode)
 CHAIN_ORDER = ("OCET", "AtD", "AtO", "SUPPORT_MODEL", "EXCEPTION")
-ITEM_FIELDS = ("title", "description", "gate", "lens", "applicable_tiers", "mandatory", "active")
+ITEM_FIELDS = (
+    "title",
+    "description",
+    "gate",
+    "lens",
+    "applicable_tiers",
+    "mandatory",
+    "active",
+    "requires_evidence",
+    "key_deliverable",
+    "keywords",
+)
 
 
 def _audit(
@@ -125,6 +136,7 @@ def list_playbook_items(
             if needle in r.id.lower()
             or needle in (r.title or "").lower()
             or needle in (r.description or "").lower()
+            or needle in (r.keywords or "").lower()
         ]
     return [_item_out(r) for r in rows]
 
@@ -164,6 +176,12 @@ def update_playbook_item(
     item.applicable_tiers = sorted(set(body.applicable_tiers))
     item.mandatory = body.mandatory
     item.active = body.active
+    if body.requires_evidence is not None:
+        item.requires_evidence = body.requires_evidence
+    if body.key_deliverable is not None:
+        item.key_deliverable = body.key_deliverable
+    if body.keywords is not None:
+        item.keywords = body.keywords.strip()
     db.flush()
     after = audit.snapshot(item, ITEM_FIELDS)
     _audit(db, user, "PlaybookItem", item.id, "updated", before, after)
@@ -187,7 +205,9 @@ def put_flavour_rules(db: Session, body: FlavourRulesIn, user: User) -> FlavourR
     existing = {r.project_type: r for r in db.scalars(select(FlavourRule)).all()}
     unknown = [r.project_type for r in body.rules if r.project_type not in existing]
     if unknown:
-        raise BadRequest("Unknown project type", [f"Unknown project type '{u}'" for u in unknown])
+        raise BadRequest(
+            "Unknown transition type", [f"Unknown transition type '{u}'" for u in unknown]
+        )
     known = {c.code for c in cfg.checklist_defs(db)}
     reasons = [
         f"{r.project_type}: at least one checklist is required (a type without items is unusable)"

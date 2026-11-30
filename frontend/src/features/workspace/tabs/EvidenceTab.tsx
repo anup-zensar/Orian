@@ -3,6 +3,7 @@ import {
   Badge,
   Button,
   Field,
+  Input,
   Select,
   Table,
   TableBody,
@@ -10,6 +11,7 @@ import {
   TableHeader,
   TableHeaderCell,
   TableRow,
+  Tag,
   makeStyles,
 } from '@fluentui/react-components';
 import { download } from '../../../api/client';
@@ -21,10 +23,10 @@ import { PageHeader } from '../../../components/PageHeader';
 import { useApiErrorToast } from '../../../hooks/useApiErrorToast';
 import { formatDate } from '../../../lib/format';
 import { useOptionLabel, useOptions } from '../../reference/options';
-import { useEvidence, useItems, type Evidence } from '../../records/api';
+import { useEvidence, useItems, useValidateEvidence, type Evidence } from '../../records/api';
 import { GuardedButton } from '../../records/common';
 import { useRecordStyles, usePerm, useUrlParams } from '../../records/hooks';
-import { AddEvidenceDialog, ReviewEvidenceDialog } from '../../records/EvidenceDialogs';
+import { AddEvidenceDialog } from '../../records/EvidenceDialogs';
 import type { TabProps } from '../types';
 
 const useStyles = makeStyles({
@@ -47,17 +49,33 @@ const HEADER_WIDTH: Record<string, number | undefined> = {
   Type: 80,
   'Submitted by': 96,
   Status: 90,
-  Review: 90,
+  Review: 140,
   '': 100,
 };
 
 const STATUS_COLOR = { Submitted: 'informative', Accepted: 'success', Rejected: 'danger' } as const;
 
+function sameWords(ev: Evidence, query: string, extra: string[]): boolean {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const hay = [
+    ev.title,
+    ev.item_id ?? '',
+    ev.item_title ?? '',
+    ev.url,
+    ev.text ?? '',
+    ev.submitted_by?.name ?? '',
+    ...extra,
+  ]
+    .join(' ')
+    .toLowerCase();
+  return words.every((w) => hay.includes(w));
+}
+
 function isHttp(url: string): boolean {
   return /^https?:\/\//i.test(url);
 }
 
-/** Evidence tab (FR-033, spec 8.7 d): filterable list, add dialog, accept / reject, download. */
+/** Evidence tab (FR-033, spec 8.7 d): searchable list, add dialog, Orion validation, download. */
 export function EvidenceTab({ transitionId }: TabProps) {
   const s = useRecordStyles();
   const c = useStyles();
@@ -77,11 +95,21 @@ export function EvidenceTab({ transitionId }: TabProps) {
   const items = useItems(transitionId, { all_gates: 'true', applicability: 'all' });
   const manage = usePerm('manage_evidence', transitionId);
   const addOpen = params.get('new') === '1';
-  const [review, setReview] = useState<{ ev: Evidence; decision: 'Accept' | 'Reject' } | null>(
-    null,
+  const validate = useValidateEvidence(transitionId);
+  const [search, setSearch] = useState('');
+  // "Submit again" on a rejected row opens the add dialog with its item and title filled in.
+  const [again, setAgain] = useState<Evidence | null>(null);
+  const rows = (list.data ?? []).filter((ev) =>
+    sameWords(ev, search, [
+      typeLabel('evidence_types', ev.type),
+      typeLabel('evidence_statuses', ev.status),
+    ]),
   );
 
-  const closeAdd = () => set({ new: undefined });
+  const closeAdd = () => {
+    set({ new: undefined });
+    setAgain(null);
+  };
 
   return (
     <div className={s.stack}>
@@ -100,19 +128,13 @@ export function EvidenceTab({ transitionId }: TabProps) {
         }
       />
       <div className={s.row}>
-        <Field label="Checklist item">
-          <Select
+        <Field label="Search">
+          <Input
             style={{ width: 360, maxWidth: '100%' }}
-            value={filters.item ?? ''}
-            onChange={(_, d) => set({ item: d.value || undefined })}
-          >
-            <option value="">All items</option>
-            {(items.data?.items ?? []).map((i) => (
-              <option key={i.item_id} value={i.item_id}>
-                {i.item_id} – {i.title}
-              </option>
-            ))}
-          </Select>
+            placeholder="Search item, title, file or link"
+            value={search}
+            onChange={(_, d) => setSearch(d.value)}
+          />
         </Field>
         <Field label="Type">
           <Select
@@ -141,12 +163,23 @@ export function EvidenceTab({ transitionId }: TabProps) {
           </Select>
         </Field>
       </div>
+      {filters.item && (
+        <div className={s.row}>
+          <Tag
+            dismissible
+            dismissIcon={{ 'aria-label': 'Show all items' }}
+            onClick={() => set({ item: undefined })}
+          >
+            Item {filters.item}
+          </Tag>
+        </div>
+      )}
 
       {list.isPending ? (
         <LoadingState rows={5} />
       ) : list.isError ? (
         <ErrorState error={list.error} />
-      ) : list.data.length === 0 ? (
+      ) : rows.length === 0 ? (
         <EmptyState
           message="No evidence matches these filters yet."
           action={
@@ -174,19 +207,19 @@ export function EvidenceTab({ transitionId }: TabProps) {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {list.data.map((ev) => (
+              {rows.map((ev) => (
                 <TableRow key={ev.id}>
                   <TableCell style={{ whiteSpace: 'nowrap' }}>{ev.id}</TableCell>
                   <TableCell className={c.wrapCell}>
                     <div>{ev.title}</div>
-                    {typeMeta(ev.type).needs === 'url' && ev.url && isHttp(ev.url) && (
+                    {!ev.has_file && ev.url && isHttp(ev.url) && (
                       <a
                         className={c.linkText}
                         href={ev.url}
                         target="_blank"
                         rel="noreferrer noopener"
                       >
-                        {ev.url}
+                        Open link
                       </a>
                     )}
                     {typeMeta(ev.type).needs === 'text' && ev.text && (
@@ -215,27 +248,35 @@ export function EvidenceTab({ transitionId }: TabProps) {
                     </Badge>
                   </TableCell>
                   <TableCell>
-                    {ev.reviewed_by ? `${ev.reviewed_by.name}, ${formatDate(ev.reviewed_at)}` : '–'}
+                    {ev.validated_by_orion ? (
+                      <Badge appearance="tint" color="brand">
+                        Orion agent
+                      </Badge>
+                    ) : ev.reviewed_by ? (
+                      `${ev.reviewed_by.name}, ${formatDate(ev.reviewed_at)}`
+                    ) : (
+                      '–'
+                    )}
                     {ev.review_note && <div className={s.muted}>{ev.review_note}</div>}
                   </TableCell>
                   <TableCell className={s.stickyEnd}>
                     <div className={s.row}>
-                      {ev.status !== 'Accepted' && (
+                      {ev.status === 'Submitted' && (
                         <GuardedButton
                           size="small"
-                          reason={ev.can_review ? '' : (ev.review_denied_reason ?? 'Cannot review')}
-                          onClick={() => setReview({ ev, decision: 'Accept' })}
+                          reason={manage.reason}
+                          onClick={() => validate.mutate(ev.id, { onError: showError })}
                         >
-                          Accept
+                          Validate with Orion
                         </GuardedButton>
                       )}
-                      {ev.status !== 'Rejected' && (
+                      {ev.status === 'Rejected' && (
                         <GuardedButton
                           size="small"
-                          reason={ev.can_review ? '' : (ev.review_denied_reason ?? 'Cannot review')}
-                          onClick={() => setReview({ ev, decision: 'Reject' })}
+                          reason={manage.reason}
+                          onClick={() => setAgain(ev)}
                         >
-                          Reject
+                          Submit again
                         </GuardedButton>
                       )}
                       {ev.has_file && (
@@ -261,21 +302,15 @@ export function EvidenceTab({ transitionId }: TabProps) {
         </DataTable>
       )}
 
-      {addOpen && (
+      {(addOpen || again) && (
         <AddEvidenceDialog
+          key={again?.id ?? 'new'}
           transitionId={transitionId}
           open
           onClose={closeAdd}
           items={items.data?.items}
-          initialItem={params.get('item') ?? undefined}
-        />
-      )}
-      {review && (
-        <ReviewEvidenceDialog
-          transitionId={transitionId}
-          evidence={review.ev}
-          decision={review.decision}
-          onClose={() => setReview(null)}
+          initialItem={again ? (again.item_id ?? undefined) : (params.get('item') ?? undefined)}
+          initialTitle={again?.title}
         />
       )}
     </div>

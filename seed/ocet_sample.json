@@ -20,7 +20,9 @@
   "lines": [
     {
       "id": "L1",
-      "category": "Hosting / cloud",
+      "category": "3rd Party Hosting",
+      "application": "Mobility Knowledge Agent",
+      "support_cost_owner": "ET SOM",
       "description": "Azure App Service, Azure SQL, storage",
       "vendor": "Microsoft Azure",
       "pricing_basis": "Consumption-based",
@@ -32,7 +34,9 @@
     },
     {
       "id": "L2",
-      "category": "AI tokens / inference",
+      "category": "Software as a Service",
+      "application": "Mobility Knowledge Agent",
+      "support_cost_owner": "ET SOM",
       "description": "Azure OpenAI tokens (chat + extraction)",
       "vendor": "Microsoft Azure",
       "pricing_basis": "Consumption-based",
@@ -47,7 +51,9 @@
     },
     {
       "id": "L3",
-      "category": "Application maintenance (AMS)",
+      "category": "Application Maintenance",
+      "application": "Mobility Knowledge Agent",
+      "support_cost_owner": "Mobility SOM",
       "description": "L2/L3 application support",
       "vendor": "AMS vendor",
       "pricing_basis": "Fixed (contract)",
@@ -59,7 +65,9 @@
     },
     {
       "id": "L4",
-      "category": "Licences",
+      "category": "Licenses",
+      "application": "Mobility Knowledge Agent",
+      "support_cost_owner": "Project",
       "description": "200 user licences \u00d7 125",
       "vendor": "Licence vendor",
       "pricing_basis": "Fixed (contract)",
@@ -71,7 +79,9 @@
     },
     {
       "id": "L5",
-      "category": "Third-party support",
+      "category": "3rd Party Support",
+      "application": "Mobility Knowledge Agent",
+      "support_cost_owner": "Mobility SOM",
       "description": "Vendor premium support",
       "vendor": "Platform vendor",
       "pricing_basis": "Fixed (contract)",
@@ -84,6 +94,8 @@
     {
       "id": "L6",
       "category": "Other",
+      "application": "Mobility Knowledge Agent",
+      "support_cost_owner": "Mobility SOM",
       "description": "Monitoring tool subscription",
       "vendor": "Monitoring vendor",
       "pricing_basis": "Fixed (contract)",
@@ -92,6 +104,21 @@
       "year_overrides": {},
       "input_owner_role": "ARCHITECT",
       "input_status": "Requested"
+    },
+    {
+      "id": "L7",
+      "category": "Cost Take Out",
+      "application": "Mobility Knowledge Agent",
+      "support_cost_owner": "Mobility SOM",
+      "description": "CTO - retire legacy knowledge base licences",
+      "is_saving": true,
+      "vendor": "Legacy knowledge base vendor",
+      "pricing_basis": "Fixed (contract)",
+      "base_amount": 150000,
+      "growth_pct": 0,
+      "year_overrides": {},
+      "input_owner_role": "PM",
+      "input_status": "Provided"
     }
   ],
   "worked_example": {

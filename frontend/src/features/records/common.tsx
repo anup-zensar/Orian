@@ -61,7 +61,15 @@ export function OwnerSelect(props: {
   );
 }
 
-/** Checklist item picker (value = playbook item id such as S3-019). */
+/** Does every typed word appear in the item's id, title, description or search keywords? */
+function itemMatches(item: Item, query: string): boolean {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return true;
+  const hay = [item.item_id, item.title, item.description, item.keywords].join(' ').toLowerCase();
+  return words.every((w) => hay.includes(w));
+}
+
+/** Checklist item picker (value = playbook item id such as S3-019). Search by words (SAD, PIRA ...). */
 export function ItemSelect(props: {
   label: string;
   items: Item[] | undefined;
@@ -72,37 +80,34 @@ export function ItemSelect(props: {
 }) {
   const [search, setSearch] = useState('');
   const all = props.items ?? [];
-  const q = search.trim().toLowerCase();
   // keep the selected item in the list even when the filter would hide it
-  const shown = q
-    ? all.filter(
-        (i) =>
-          i.item_id === props.value ||
-          i.item_id.toLowerCase().includes(q) ||
-          i.title.toLowerCase().includes(q),
-      )
-    : all;
+  const shown = all.filter((i) => i.item_id === props.value || itemMatches(i, search));
   return (
     <Field label={props.label} required={props.required}>
-      {all.length > 20 && (
-        <Input
-          size="small"
-          aria-label={`Filter ${props.label.toLowerCase()} list`}
-          placeholder={`Type to filter ${all.length} items (id or title)`}
-          value={search}
-          onChange={(_, d) => setSearch(d.value)}
-        />
-      )}
+      <Input
+        size="small"
+        aria-label={`Search ${props.label.toLowerCase()} list`}
+        placeholder="Search by words, e.g. SAD, HLD, PIRA"
+        value={search}
+        onChange={(_, d) => setSearch(d.value)}
+      />
       <Select value={props.value} onChange={(_, d) => props.onChange(d.value)}>
         <option value="">{props.emptyLabel ?? 'No linked item'}</option>
         {shown.map((i) => (
           <option key={i.item_id} value={i.item_id}>
-            {i.item_id} – {i.title}
+            {i.title} ({i.item_id})
           </option>
         ))}
       </Select>
     </Field>
   );
+}
+
+/** Gate name for pickers: short plus label, but never the same words twice. */
+function gateName(short: string, label: string): string {
+  return !label || short.toLowerCase().includes(label.toLowerCase())
+    ? short
+    : `${short} – ${label}`;
 }
 
 /** Gate picker from reference data. */
@@ -117,7 +122,7 @@ export function GateSelect(props: {
       <Select value={props.value} onChange={(_, d) => props.onChange(d.value)}>
         {(ref.data?.gates ?? []).map((g) => (
           <option key={g.code} value={g.code}>
-            {g.short} – {g.label}
+            {gateName(g.short, g.label)}
           </option>
         ))}
       </Select>

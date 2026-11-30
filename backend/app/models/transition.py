@@ -139,6 +139,8 @@ class TransitionItem(TimestampMixin, Base):
     linked_module: Mapped[str | None] = mapped_column(
         String(20), nullable=True
     )  # OCET | SUPPORT_MODEL
+    # Rule A4: playbook item ids of prerequisites in the same transition
+    depends_on: Mapped[list[str]] = mapped_column(JSON, default=list)
     last_updated_by: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     # Human | Workflow rule | System (Orion agent never sets status – BR-050)
     last_updated_source: Mapped[str] = mapped_column(String(20), default="System")

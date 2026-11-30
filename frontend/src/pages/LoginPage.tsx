@@ -219,7 +219,9 @@ export function LoginPage() {
           <h1 className={s.title}>
             <span className={s.wordmark}>Orion</span>
             <span className={s.srOnly}> – </span>
-            <span className={s.tagline}>Operate Readiness Intelligence &amp; Orchestration Navigator</span>
+            <span className={s.tagline}>
+              Operate Readiness Intelligence &amp; Orchestration Navigator
+            </span>
           </h1>
           <p className={s.lead}>
             One place to run every transition to operations: readiness, gates, approvals and the

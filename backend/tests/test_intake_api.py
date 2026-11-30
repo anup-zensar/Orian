@@ -101,7 +101,7 @@ def test_create_validation_reasons(client, headers, fresh_seed):
     reasons = " | ".join(body["reasons"])
     for fragment in (
         "name",
-        "Project type 'Hybrid'",
+        "Transition type 'Hybrid'",
         "Portfolio 'Nowhere'",
         "Region 'Mars'",
         "target_gate 'Never'",
@@ -111,18 +111,18 @@ def test_create_validation_reasons(client, headers, fresh_seed):
         assert fragment.lower() in reasons.lower(), fragment
 
 
-def test_ai_types_require_intake_answers(client, headers, fresh_seed):
-    for project_type in ("Agentic AI",):
-        res = _post(
-            client,
-            headers,
-            project_type=project_type,
-            audience=None,
-            write_actions=None,
-            sensitive_data=None,
-        )
-        assert res.status_code == 422
-        assert len(res.json()["reasons"]) == 3
+def test_ai_types_no_longer_require_the_tier_answers(client, headers, fresh_seed):
+    """Audience, write actions and sensitive data are off the form (client review): an AI transition
+    is created without them and tiering still works (the Tiering page asks the tier questions)."""
+    ai = _post(
+        client,
+        headers,
+        project_type="Agentic AI",
+        audience=None,
+        write_actions=None,
+        sensitive_data=None,
+    )
+    assert ai.status_code == 201, ai.text
     ok = _post(
         client,
         headers,
@@ -324,12 +324,13 @@ def test_servicenow_lookup(client, headers):
     assert res.status_code == 200, res.text
     d = res.json()
     assert d["project_id"] == "PRJ0052210" and d["name"] == "SMSM Photo Capture"
-    assert d["project_type"] == "Agentic AI" and d["portfolio"] == "Retail Site Systems"
+    assert d["servicenow_project_type"] == "IT Project" and d["portfolio"] == "Retail Site Systems"
+    assert "project_type" not in d  # the ServiceNow type never fills the transition type
     assert d["region"] == "Europe & South Africa" and d["market"] == "UK"
-    assert d["investment_type"] == "Change" and d["delivery_method"] == "AI / Agentic"
+    assert d["investment_type"] == "High impact" and d["delivery_method"] == "Agile"
     assert d["pm_name"] == "Daniel Brooks" and d["pm_user_id"] == "U10"
     other = client.get(f"{API}/integrations/servicenow/projects/PRJ0049920", headers=headers())
-    assert other.json()["project_type"] == "Normal"
+    assert other.json()["servicenow_project_type"] == "IT Enhancement"
 
 
 def test_servicenow_unknown_project(client, headers):
@@ -389,3 +390,44 @@ def test_inactive_option_stays_valid_on_an_unchanged_record(client, headers, db,
         f"{API}/transitions/{tid}", json={"audience": "Internal department"}, headers=headers("U01")
     )
     assert back.status_code == 422  # no longer unchanged: the retired value is not on offer
+
+
+# --- next decision date is derived (FR-020) ---------------------------------------------------------
+
+
+def test_create_derives_the_next_decision_date_from_the_atd_date(client, headers, fresh_seed):
+    res = _post(
+        client,
+        headers,
+        custom_fields={"atd_date": "2027-03-01", "ato_date": "2027-06-01"},
+    )
+    assert res.status_code == 201, res.text
+    assert res.json()["next_decision_date"] == "2027-03-01"
+
+
+def test_changing_the_atd_date_follows_with_a_workflow_rule_audit(client, headers, db, fresh_seed):
+    from sqlalchemy import select
+
+    from app.models import AuditEvent
+
+    tid = _post(client, headers, custom_fields={"atd_date": "2027-03-01"}).json()["id"]
+    res = client.patch(
+        f"{API}/transitions/{tid}",
+        json={"custom_fields": {"atd_date": "2027-04-15"}},
+        headers=headers(),
+    )
+    assert res.status_code == 200, res.text
+    assert res.json()["next_decision_date"] == "2027-04-15"
+    events = db.scalars(
+        select(AuditEvent).where(
+            AuditEvent.transition_id == tid, AuditEvent.action == "Next decision date derived"
+        )
+    ).all()
+    assert [e.actor_type for e in events] == ["Workflow rule"]
+
+
+def test_servicenow_project_type_is_a_filterable_additional_field(client, headers, fresh_seed):
+    res = _post(client, headers, custom_fields={"servicenow_project_type": "IT Project"})
+    assert res.status_code == 201, res.text
+    bad = _post(client, headers, custom_fields={"servicenow_project_type": "Standard"})
+    assert bad.status_code == 422

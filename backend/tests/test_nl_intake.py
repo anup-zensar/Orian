@@ -79,8 +79,8 @@ def _docx(*paragraphs: str) -> bytes:
 # --- create a transition from words -----------------------------------------------------------
 def test_extract_create_transition_flagship_like(client, headers):
     text = (
-        "Start a gate review for the SMSM Photo Capture project, PRJ0052210, architect Mei, "
-        "OLM Sofia, go live 1 March"
+        "Start a gate review for the SMSM Photo Capture project, an Agentic AI transition, "
+        "PRJ0052210, architect Mei, OLM Sofia"
     )
     res = _extract(client, headers, text=text)
     assert res.status_code == 200, res.text
@@ -99,10 +99,11 @@ def test_extract_create_transition_flagship_like(client, headers):
     assert _field(proposal, "or_focal_user_id")["source"] == "context"
     assert _field(proposal, "name")["source"] == "servicenow"
     assert _field(proposal, "architect_user_id")["source"] == "text"
-    assert prefill["next_decision_date"].endswith("-03-01")
-    for name in ("audience", "write_actions", "sensitive_data", "sites"):
-        assert name in payload["missing_fields"], name
-        assert name not in prefill
+    assert "sites" in payload["missing_fields"] and "sites" not in prefill
+    # Orion's card matches the form: no audience, write actions, sensitive data, target gate or date
+    names = {f["name"] for f in payload["fields"]}
+    assert not names & {"audience", "write_actions", "sensitive_data", "target_gate"}
+    assert "next_decision_date" not in names and "next_decision_date" not in prefill
     assert out["intents"][0]["intent"] == "create_transition"
     assert proposal["payload"]["source_excerpt"].startswith("Start a gate review")
 
@@ -131,7 +132,7 @@ def test_extract_never_invents(client, headers):
     )
     (ai_prop,) = _proposals(ai.json()["messages"])
     for name in ("audience", "write_actions", "sensitive_data"):
-        assert name in ai_prop["payload"]["missing_fields"]
+        assert name not in ai_prop["payload"]["missing_fields"]  # no longer asked for
     normal = _extract(
         client, headers, text="New transition called Plain Zed, Normal, GCC, region Global"
     )
@@ -142,13 +143,13 @@ def test_extract_never_invents(client, headers):
 
 def test_extract_options_from_words(client, headers):
     text = (
-        "New transition called Agent Zed, Agentic AI, GCC, region Global, no write actions, "
-        "without sensitive data, internal department audience"
+        "New transition called Agent Zed, Agentic AI, GCC, region Global, DevSecOps delivery, "
+        "high impact investment"
     )
     (proposal,) = _proposals(_extract(client, headers, text=text).json()["messages"])
     prefill = proposal["payload"]["prefill"]
-    assert prefill["write_actions"] == "No" and prefill["sensitive_data"] == "No"
-    assert prefill["audience"] == "Internal department"
+    assert prefill["delivery_method"] == "DevSecOps"
+    assert prefill["investment_type"] == "High impact"
     assert proposal["payload"]["missing_fields"] == []
 
 
@@ -206,7 +207,7 @@ def test_admin_flags_and_labels_drive_the_extraction(client, db, headers, fresh_
             label="Security Review",
             checklists=["FRAMEWORK"],
             requires_tiering=True,
-            required_intake_fields=["audience", "cf_budget_code"],
+            required_intake_fields=["investment_type", "cf_budget_code"],
             synonyms=["sec review"],
         )
     )
@@ -238,10 +239,12 @@ def test_admin_flags_and_labels_drive_the_extraction(client, db, headers, fresh_
     assert payload["prefill"]["sites"] == [
         {"site_id": "1234", "site_key": "AB1"}
     ]  # requires_sites flag
-    assert "audience" in payload["missing_fields"]  # required for the type, from its own list
+    assert (
+        "investment_type" in payload["missing_fields"]
+    )  # required for the type, from its own list
     assert "cf_budget_code" in payload["missing_fields"]  # the additional field is listed too
     assert _field(proposal, "cf_budget_code")["label"] == "Budget code"
-    assert _field(proposal, "audience")["required"] is True
+    assert _field(proposal, "investment_type")["required"] is True
 
 
 def test_renamed_field_label_is_used(client, db, headers, fresh_seed):
@@ -551,7 +554,7 @@ def test_add_evidence_from_link_and_signoff_email(client, db, headers, fresh_see
     assert accepted.status_code == 200, accepted.text
     ev = client.get(f"{API}/transitions/TR-0001/evidence", headers=headers(FOCAL)).json()
     created = next(e for e in ev if e["id"] == accepted.json()["result"]["evidence_id"])
-    assert created["status"] == "Submitted"
+    assert created["status"] in ("Accepted", "Rejected") and created["validated_by_orion"] is True
 
 
 def test_extract_meeting_notes_for_a_transition(client, headers, fresh_seed):
@@ -665,7 +668,7 @@ def test_live_output_is_validated_by_nl_intake(client, db, headers, monkeypatch,
                     "project_type": f("Quantum Magic"),
                     "portfolio": f("GCC"),
                     "region": f("Mars"),
-                    "audience": f("Everybody"),
+                    "investment_type": f("Everybody"),
                     "architect_user_id": f("U12"),  # an OLM, not an architect
                     "olm_user_id": f("U99"),  # unknown user
                     "next_decision_date": f("not a date"),
@@ -688,11 +691,10 @@ def test_live_output_is_validated_by_nl_intake(client, db, headers, monkeypatch,
     for name in (
         "project_type",
         "region",
-        "audience",
+        "investment_type",
         "architect_user_id",
         "olm_user_id",
         "sites",
-        "next_decision_date",
     ):
         assert _field(proposal, name)["state"] == "missing", name
 
@@ -773,4 +775,4 @@ def test_extract_project_type_words(client, headers, template, kind, code, name,
         "U01",
         "U10",
     }
-    assert prefill["next_decision_date"].startswith("2027-")
+    assert "next_decision_date" not in prefill

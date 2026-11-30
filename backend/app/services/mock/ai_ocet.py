@@ -74,7 +74,6 @@ def explain_ocet_change(diff: Mapping[str, Any]) -> str:
                 key=lambda c: -abs(float(c.get("abs_change", 0.0))),
             )
             if drivers:
-                text += f", mainly {drivers[0]['category']}"
                 top = next(
                     (
                         ln
@@ -82,9 +81,12 @@ def explain_ocet_change(diff: Mapping[str, Any]) -> str:
                             by_line, key=lambda ln: -abs(float(ln.get("abs_change", 0.0)))
                         )
                         if ln.get("category") == drivers[0]["category"]
+                        and not ln.get("is_saving")  # a CTO line is a saving, never the cost driver
                     ),
                     None,
                 )
+                label = (top.get("description") if top else "") or drivers[0]["category"]
+                text += f", mainly {label}"
                 phrase = _override_phrase(top) if top else None
                 if phrase:
                     text += f": {phrase}"

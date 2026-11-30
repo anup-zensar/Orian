@@ -11,7 +11,7 @@ import pytest
 from sqlalchemy import select
 
 from app.domain import cfg
-from app.models import AuditEvent, IntakeField, Transition
+from app.models import AuditEvent, FlavourRule, IntakeField, Transition
 from tests.config_helpers import API, add_custom_field, new_transition
 
 
@@ -225,19 +225,30 @@ def test_register_filters_on_custom_fields(client, headers, db, fresh_seed):
 
 
 def test_built_in_field_labels_come_from_configuration(client, headers, db, fresh_seed):
-    db.get(IntakeField, "audience").label = "Who will use it"
+    db.get(IntakeField, "investment_type").label = "How big is it"
+    db.get(FlavourRule, "Agentic AI").required_intake_fields = ["investment_type"]
     db.commit()
     cfg.invalidate()
-    res = _create(
-        client, headers, project_type="Agentic AI", write_actions="No", sensitive_data="No"
-    )
+    res = _create(client, headers, project_type="Agentic AI")
     assert res.status_code == 422
-    assert res.json()["reasons"] == ["Who will use it is required for AI Transition"]
+    assert res.json()["reasons"] == ["How big is it is required for AI Transition"]
 
 
-def test_required_fields_default_to_todays_behaviour(client, headers, fresh_seed):
-    for project_type in ("Agentic AI",):
-        res = _create(client, headers, project_type=project_type)
-        assert res.status_code == 422
-        assert len(res.json()["reasons"]) == 3
-    assert _create(client, headers, project_type="Normal").status_code == 201
+def test_required_fields_default_to_the_client_review_behaviour(client, headers, fresh_seed):
+    """Audience, write actions and sensitive data are no longer asked for: nothing extra is required."""
+    for project_type in ("Agentic AI", "Normal"):
+        assert _create(client, headers, project_type=project_type).status_code == 201
+
+
+def test_the_old_tier_input_fields_can_be_shown_and_hidden_by_the_admin(
+    client, headers, db, fresh_seed
+):
+    for key in ("audience", "write_actions", "sensitive_data"):
+        shown = client.patch(
+            f"{API}/admin/intake-fields/{key}", json={"visible": True}, headers=headers("U16")
+        )
+        assert shown.status_code == 200, shown.text
+        hidden = client.patch(
+            f"{API}/admin/intake-fields/{key}", json={"visible": False}, headers=headers("U16")
+        )
+        assert hidden.status_code == 200, hidden.text

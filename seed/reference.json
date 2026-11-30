@@ -3,42 +3,42 @@
     {
       "code": "SG0",
       "order": 0,
-      "label": "SG0 – Initiate & tiering",
+      "label": "Initiate",
       "short": "SG0",
       "type": "stage_review"
     },
     {
       "code": "SG2",
       "order": 1,
-      "label": "SG1–SG2 – Scope, blueprint & architecture",
+      "label": "Planning",
       "short": "SG0–SG2",
       "type": "stage_review"
     },
     {
       "code": "SG3",
       "order": 2,
-      "label": "SG3 – Build & test",
+      "label": "Build & test",
       "short": "SG3",
       "type": "stage_review"
     },
     {
       "code": "SG4_ATD",
       "order": 3,
-      "label": "SG4 – Agreement to Deploy (AtD)",
+      "label": "Agreement to Deploy",
       "short": "SG4 (AtD)",
       "type": "decision"
     },
     {
       "code": "SG5_HYPERCARE",
       "order": 4,
-      "label": "SG4–SG5 – Hypercare",
-      "short": "Hypercare",
+      "label": "Hypercare",
+      "short": "SG5 (Hypercare)",
       "type": "stage_review"
     },
     {
       "code": "SG6_ATO",
       "order": 5,
-      "label": "SG6 – Agreement to Operate (AtO)",
+      "label": "Agreement to Operate",
       "short": "SG6 (AtO)",
       "type": "decision"
     },
@@ -71,7 +71,6 @@
       "code": "Business",
       "question": "Is the value, cost and commercial case sound?",
       "owner_roles": [
-        "OLM",
         "PM"
       ],
       "signoff_role": "OLM",
@@ -204,14 +203,14 @@
       "Closure"
     ],
     "investment_type": [
-      "Run",
-      "Change",
-      "Grow"
+      "PoC",
+      "Low",
+      "High impact"
     ],
     "delivery_method": [
-      "Waterfall",
       "Agile",
-      "AI / Agentic"
+      "Waterfall",
+      "DevSecOps"
     ]
   },
   "tiers": [
@@ -372,11 +371,22 @@
   ],
   "ocet": {
     "categories": [
-      "Hosting / cloud",
-      "Application maintenance (AMS)",
-      "Licences",
-      "Third-party support",
-      "AI tokens / inference",
+      "3rd Party Hosting",
+      "3rd Party Support",
+      "3rd Party Telecoms",
+      "Application Maintenance",
+      "Licenses",
+      "Offshore Resourcing",
+      "Onshore Resourcing",
+      "Other",
+      "Software as a Service",
+      "Managed Service",
+      "Cost Take Out"
+    ],
+    "cost_owners": [
+      "Project",
+      "ET SOM",
+      "Mobility SOM",
       "Other"
     ],
     "pricing_basis": [
@@ -390,12 +400,17 @@
     ],
     "default_horizon_years": 5,
     "default_growth_pct": {
-      "Hosting / cloud": 10,
-      "Application maintenance (AMS)": 3,
-      "Licences": 0,
-      "Third-party support": 0,
-      "AI tokens / inference": 15,
-      "Other": 0
+      "3rd Party Hosting": 10,
+      "3rd Party Support": 0,
+      "3rd Party Telecoms": 0,
+      "Application Maintenance": 3,
+      "Licenses": 0,
+      "Offshore Resourcing": 0,
+      "Onshore Resourcing": 0,
+      "Other": 0,
+      "Software as a Service": 15,
+      "Managed Service": 0,
+      "Cost Take Out": 0
     },
     "statuses": [
       "Draft",

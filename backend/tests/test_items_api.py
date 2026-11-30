@@ -388,3 +388,32 @@ def test_bulk_other_focal_is_skipped(client, headers, fresh_seed):
     assert res.status_code == 200
     assert res.json()["updated"] == []
     assert "OR focal" in res.json()["skipped"][0]["reason"]
+
+
+def test_bulk_owner_with_na_tells_the_user_the_key_deliverable_na_was_refused(
+    client, headers, db, fresh_seed
+):
+    from sqlalchemy import select
+
+    from app.models import PlaybookItem, TransitionItem
+
+    row = db.execute(
+        select(TransitionItem.id)
+        .join(PlaybookItem, PlaybookItem.id == TransitionItem.playbook_item_id)
+        .where(
+            PlaybookItem.key_deliverable.is_(True),
+            TransitionItem.transition_id == "TR-0001",
+            TransitionItem.status.notin_(["N/A", "N/A (Compliant)"]),
+        )
+    ).first()
+    assert row is not None
+    item_id = row[0]
+    data = _bulk(
+        client,
+        headers,
+        {"item_ids": [item_id], "owner_user_id": "U12", "mark_na": {"reason": "Out of scope"}},
+    ).json()
+    assert item_id in data["updated"]  # the owner change still applies
+    assert any(s["id"] == item_id and s["reason"] for s in data["skipped"])
+    assert _row(client, headers, item_id)["owner"]["id"] == "U12"
+    assert _row(client, headers, item_id)["status"] not in ("N/A", "N/A (Compliant)")

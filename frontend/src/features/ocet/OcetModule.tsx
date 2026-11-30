@@ -171,6 +171,7 @@ function OcetBody({ data, transitionId }: { data: OcetOut; transitionId: string 
         data.categories[0] ?? '',
         data.pricing_bases[0] ?? '',
         data.default_growth_pct[data.categories[0] ?? ''] ?? 0,
+        data.cost_owners?.[0] ?? '',
       ),
     ]);
 
@@ -197,7 +198,7 @@ function OcetBody({ data, transitionId }: { data: OcetOut; transitionId: string 
         onSuccess: () => {
           setEdits(null);
           setRemoved([]);
-          notify('Estimate lines saved');
+          notify('Estimate saved');
         },
         onError: showError,
       },
@@ -272,7 +273,7 @@ function OcetBody({ data, transitionId }: { data: OcetOut; transitionId: string 
       </MessageBar>
 
       <SectionCard
-        title="Estimate lines"
+        title="Estimate"
         actions={
           <div className={s.bar}>
             {editable && (
@@ -298,6 +299,11 @@ function OcetBody({ data, transitionId }: { data: OcetOut; transitionId: string 
           </div>
         }
       >
+        <Caption1>
+          Only include costs paid by the support owner as a result of the project - not project or
+          existing operational costs. All amounts in {data.estimate.currency}. Just an estimate is
+          fine.
+        </Caption1>
         {!editable && (
           <MessageBar intent="warning">
             <MessageBarBody>
@@ -320,6 +326,8 @@ function OcetBody({ data, transitionId }: { data: OcetOut; transitionId: string 
             years={years}
             editable={editable && edit.allowed}
             categories={data.categories}
+            savingCategories={data.saving_categories ?? []}
+            costOwners={data.cost_owners ?? []}
             pricingBases={data.pricing_bases}
             workedExample={data.worked_example}
             onChange={onChange}

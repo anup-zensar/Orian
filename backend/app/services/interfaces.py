@@ -100,6 +100,24 @@ class AIService(Protocol):
         """Keyword intent routing for free text (FR-090): {"intent": str, "entities": {...}, "text": str}."""
         ...
 
+    def validate_evidence(
+        self,
+        item_id: str | None,
+        item_title: str | None,
+        item_keywords: str | None,
+        item_description: str | None,
+        evidence_type: str,
+        title: str,
+        file_name: str | None,
+        file_size: int | None,
+        url: str | None,
+        text: str | None,
+    ) -> dict[str, Any]:
+        """Is this evidence present and the right one for its checklist item? Returns
+        {"verdict": "valid" | "invalid", "reason": str}. The domain stores Validated / Rejected from it
+        (the one decision the Orion agent makes; BR-050 narrowed for evidence)."""
+        ...
+
     def insights(self, scope_data: Mapping[str, Any]) -> list[dict[str, Any]]:
         """3–5 insight bullets with suggested action buttons (FR-010, FR-011)."""
         ...
@@ -167,7 +185,7 @@ class ServiceNowService(Protocol):
     """ServiceNow project lookup (spec §10.5)."""
 
     def get_project(self, project_id: str) -> dict[str, Any] | None:
-        """Project record (name, project_type, investment_type, delivery_method, portfolio, region,
+        """Project record (name, servicenow_project_type, investment_type, delivery_method, portfolio, region,
         market, pm, description) or ``None`` when not found."""
         ...
 

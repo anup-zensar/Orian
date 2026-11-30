@@ -31,7 +31,7 @@ interface SectionDef {
 /** The eight admin sections, in the order of the left menu. Each has one URL: /admin/<key>. */
 const SECTIONS: SectionDef[] = [
   { key: 'checklists', label: 'Checklists & items', render: () => <ChecklistsSection /> },
-  { key: 'project-types', label: 'Project types', render: () => <ProjectTypesSection /> },
+  { key: 'project-types', label: 'Transition types', render: () => <ProjectTypesSection /> },
   { key: 'portfolios', label: 'Portfolios', render: () => <PortfoliosSection /> },
   { key: 'forms', label: 'Forms & dropdowns', render: () => <FormsSection /> },
   { key: 'people', label: 'People & permissions', render: () => <PeopleSection /> },

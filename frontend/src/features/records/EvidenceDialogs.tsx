@@ -15,22 +15,23 @@ import {
 import { FormFull, FormGrid } from '../../components/layout/FormGrid';
 import { useApiErrorToast } from '../../hooks/useApiErrorToast';
 import { useOptions } from '../reference/options';
-import { useAddEvidence, useReviewEvidence, type Evidence, type Item } from './api';
+import { useAddEvidence, type Item } from './api';
 import { ItemSelect } from './common';
-import { useRecordStyles } from './hooks';
 
-/** "Add evidence": file upload (multipart), link URL or email sign-off text (spec 8.7 d). */
+/** "Add evidence": file upload (multipart) or pasted link, link URL, or email sign-off text (spec 8.7 d).
+ * The Orion agent checks it as soon as it is added; the result shows in the Review column. */
 export function AddEvidenceDialog(props: {
   transitionId: string;
   open: boolean;
   onClose: () => void;
   items: Item[] | undefined;
   initialItem?: string;
+  initialTitle?: string;
 }) {
   const add = useAddEvidence(props.transitionId);
   const showError = useApiErrorToast();
-  const [title, setTitle] = useState('');
-  // Types a person can add; system types (Generated) are created by Orion tools only.
+  const [title, setTitle] = useState(props.initialTitle ?? '');
+  // Types a person can add; system types are created by the system only.
   const types = useOptions('evidence_types').filter((o) => !o.meta.system);
   const [chosen, setType] = useState('');
   const type = chosen || types[0]?.value || '';
@@ -40,9 +41,11 @@ export function AddEvidenceDialog(props: {
   const [url, setUrl] = useState('');
   const [text, setText] = useState('');
   const [file, setFile] = useState<File | null>(null);
+  // Types that need a file can also take a pasted link (SharePoint): the person picks which.
+  const [how, setHow] = useState<'file' | 'link'>('file');
 
-  const isLink = needs === 'url';
   const isEmail = needs === 'text';
+  const isLink = needs === 'url' || (needs === 'file' && how === 'link');
   const valid =
     title.trim().length > 0 &&
     (isLink ? url.trim().length > 0 : isEmail ? text.trim().length > 0 : file !== null);
@@ -97,9 +100,21 @@ export function AddEvidenceDialog(props: {
                   emptyLabel="General evidence (no item)"
                 />
               </FormFull>
+              {needs === 'file' && (
+                <Field label="Add as">
+                  <Select value={how} onChange={(_, d) => setHow(d.value as 'file' | 'link')}>
+                    <option value="file">Upload a file</option>
+                    <option value="link">Paste a link</option>
+                  </Select>
+                </Field>
+              )}
               {isLink && (
                 <FormFull>
-                  <Field label="Link URL" required>
+                  <Field
+                    label="Link URL"
+                    required
+                    hint="Orion checks the title and address only; it cannot open the link. Make sure the title or address names the document (for example PIRA or SAD)."
+                  >
                     <Input
                       value={url}
                       onChange={(_, d) => setUrl(d.value)}
@@ -134,63 +149,6 @@ export function AddEvidenceDialog(props: {
             </Button>
             <Button appearance="primary" disabled={!valid || add.isPending} onClick={submit}>
               {add.isPending ? 'Adding…' : 'Add evidence'}
-            </Button>
-          </DialogActions>
-        </DialogBody>
-      </DialogSurface>
-    </ReturnFocusDialog>
-  );
-}
-
-/** Accept / Reject evidence with a note (rejection requires one). */
-export function ReviewEvidenceDialog(props: {
-  transitionId: string;
-  evidence: Evidence | null;
-  decision: 'Accept' | 'Reject';
-  onClose: () => void;
-}) {
-  const s = useRecordStyles();
-  const review = useReviewEvidence(props.transitionId);
-  const showError = useApiErrorToast();
-  const [note, setNote] = useState('');
-  const ev = props.evidence;
-  const needsNote = props.decision === 'Reject';
-
-  return (
-    <ReturnFocusDialog open={!!ev} onOpenChange={(_, d) => !d.open && props.onClose()}>
-      <DialogSurface style={{ maxWidth: 640, width: '95vw' }}>
-        <DialogBody>
-          <DialogTitle>
-            {props.decision === 'Accept' ? 'Accept' : 'Reject'} evidence {ev?.id}
-          </DialogTitle>
-          <DialogContent className={s.form}>
-            <span>{ev?.title}</span>
-            <Field label="Note" required={needsNote}>
-              <Textarea value={note} onChange={(_, d) => setNote(d.value)} rows={3} />
-            </Field>
-          </DialogContent>
-          <DialogActions>
-            <Button appearance="secondary" onClick={props.onClose}>
-              Cancel
-            </Button>
-            <Button
-              appearance="primary"
-              disabled={review.isPending || (needsNote && !note.trim())}
-              onClick={() =>
-                ev &&
-                review.mutate(
-                  { id: ev.id, decision: props.decision, note: note.trim() },
-                  {
-                    onSuccess: () => {
-                      setNote('');
-                      props.onClose();
-                    },
-                    onError: showError,
-                  },
-                )
-              }
-            >
-              {props.decision}
             </Button>
           </DialogActions>
         </DialogBody>

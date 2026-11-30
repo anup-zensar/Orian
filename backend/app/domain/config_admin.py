@@ -296,7 +296,7 @@ def check_checklist_deactivation(code: str, listing_types: Collection[str]) -> l
     """Guardrail 5: a checklist that an active project type still lists cannot be switched off."""
     if listing_types:
         return [
-            f"Used by project types: {', '.join(sorted(listing_types))} - remove it there first"
+            f"Used by transition types: {', '.join(sorted(listing_types))} - remove it there first"
         ]
     return []
 
@@ -395,7 +395,7 @@ TYPE_FIELDS = (
 def _project_type_row(db: Session, code: str) -> FlavourRule:
     row = db.get(FlavourRule, code)
     if row is None:
-        raise NotFound(f"Project type '{code}' not found")
+        raise NotFound(f"Transition type '{code}' not found")
     return row
 
 
@@ -468,10 +468,10 @@ def create_project_type(db: Session, user: User, body: dto.ProjectTypeCreateIn) 
         else [f"'{code}': use letters, digits, spaces and - _ & . (2-40 characters)"]
     )
     if any(p.code.lower() == code.lower() for p in cfg.project_types(db, active_only=False)):
-        raise Conflict(f"Project type '{code}' already exists", [f"'{code}' already exists"])
+        raise Conflict(f"Transition type '{code}' already exists", [f"'{code}' already exists"])
     checklists = list(dict.fromkeys(body.checklists))
     reasons += _check_type_links(db, checklists, body.required_intake_fields)
-    _refuse("Invalid project type", reasons)
+    _refuse("Invalid transition type", reasons)
     row = FlavourRule(
         project_type=code,
         checklists=checklists,
@@ -509,8 +509,8 @@ def update_project_type(db: Session, user: User, code: str, body: dto.ProjectTyp
         )
     if changes.get("active") is False and row.active:
         others = [p for p in cfg.project_types(db) if p.code != code]
-        reasons += check_keep_one_active("project type", len(others))
-    _refuse("Invalid project type", reasons)
+        reasons += check_keep_one_active("transition type", len(others))
+    _refuse("Invalid transition type", reasons)
     required = changes.pop("required_intake_fields", None)
     if "label" in changes:
         changes["label"] = changes["label"].strip() or code
@@ -540,11 +540,11 @@ def delete_project_type(db: Session, user: User, code: str) -> None:
     row = _project_type_row(db, code)
     n = _used_transitions(db, Transition.project_type, code)
     if n:
-        raise _used_by_conflict(f"Project type '{code}'", n)
+        raise _used_by_conflict(f"Transition type '{code}'", n)
     if row.active:
         _refuse(
-            "Invalid project type",
-            check_keep_one_active("project type", len(cfg.project_types(db)) - 1),
+            "Invalid transition type",
+            check_keep_one_active("transition type", len(cfg.project_types(db)) - 1),
         )
     before = _pick(row, TYPE_FIELDS)
     write_type_requirements(db, row, [])
@@ -623,7 +623,7 @@ def delete_checklist(db: Session, user: User, code: str) -> None:
         reasons.append(f"It still has {items} items - deactivate the checklist instead")
     listing = _types_listing(db, code)
     if listing:
-        reasons.append(f"Listed by project types: {', '.join(listing)}")
+        reasons.append(f"Listed by transition types: {', '.join(listing)}")
     if reasons:
         raise Conflict("Checklist is in use", reasons)
     before = _pick(row, CHECKLIST_FIELDS)
@@ -662,7 +662,7 @@ def create_playbook_item(db: Session, user: User, body: dto.PlaybookItemCreateIn
         reasons.append(f"Unknown or inactive role '{owner}'")
     for code in body.applies_to_project_types:
         if cfg.project_type(db, code) is None:
-            reasons.append(f"Unknown project type '{code}'")
+            reasons.append(f"Unknown transition type '{code}'")
     item_id = body.id or next_item_id(db, body.source)
     if db.get(PlaybookItem, item_id) is not None:
         raise Conflict(f"Item {item_id} already exists", [f"Item id '{item_id}' is already used"])
@@ -687,6 +687,9 @@ def create_playbook_item(db: Session, user: User, body: dto.PlaybookItemCreateIn
         owner_role_hint=body.owner_role_hint,
         default_owner_role=owner,
         linked_module=body.linked_module,
+        requires_evidence=body.requires_evidence,
+        key_deliverable=body.key_deliverable,
+        keywords=body.keywords,
         is_compliance_control=body.lens == "Compliance",
         active=True,
         sort_order=int(
@@ -707,7 +710,19 @@ def create_playbook_item(db: Session, user: User, body: dto.PlaybookItemCreateIn
         item_id,
         "created",
         None,
-        _pick(row, ("source", "title", "gate", "lens", "portfolio", "mandatory")),
+        _pick(
+            row,
+            (
+                "source",
+                "title",
+                "gate",
+                "lens",
+                "portfolio",
+                "mandatory",
+                "requires_evidence",
+                "key_deliverable",
+            ),
+        ),
     )
     return row
 
@@ -1070,10 +1085,10 @@ def _check_field_settings(
     if max_length is not None and type_ not in ("text", "textarea"):
         reasons.append("Maximum length is for text fields")
     if required_mode == "by_project_type" and not required_types:
-        reasons.append("Pick the project types that require this field")
+        reasons.append("Pick the transition types that require this field")
     for code in [*required_types, *applies_types]:
         if cfg.project_type(db, code) is None:
-            reasons.append(f"Unknown project type '{code}'")
+            reasons.append(f"Unknown transition type '{code}'")
     for name in applies_portfolios:
         if cfg.portfolio(db, name) is None:
             reasons.append(f"Unknown portfolio '{name}'")
@@ -1130,12 +1145,8 @@ def create_intake_field(db: Session, user: User, body: dto.IntakeFieldCreateIn) 
     return key
 
 
-# Built-in fields the tier rules read: hiding them would stop AI transitions from being tiered.
-TIER_INPUT_FIELDS = ("audience", "write_actions", "sensitive_data")
-
-
 def _check_field_not_needed(db: Session, row: IntakeField) -> list[str]:
-    """A field that is required (always, or for a project type) or read by the tier rules cannot be
+    """A field that is required (always, or for a project type) cannot be
     hidden: the form could not show it while the server still asks for it. (Retiring a custom
     field is allowed: it stops being required, see ``update_intake_field``.)"""
     reasons: list[str] = []
@@ -1150,8 +1161,6 @@ def _check_field_not_needed(db: Session, row: IntakeField) -> list[str]:
         reasons.append(
             f"'{row.label}' is required for {', '.join(types)}: remove the requirement first"
         )
-    if row.key in TIER_INPUT_FIELDS:
-        reasons.append(f"'{row.label}' is used to work out the tier and must stay on the form")
     return reasons
 
 

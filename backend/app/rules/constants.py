@@ -5,6 +5,8 @@ One gate model everywhere: SG0 → SG2 → SG3 → SG4_ATD → SG5_HYPERCARE →
 
 from __future__ import annotations
 
+import re
+
 GATES: tuple[str, ...] = ("SG0", "SG2", "SG3", "SG4_ATD", "SG5_HYPERCARE", "SG6_ATO", "CLOSURE")
 GATE_ORDER: dict[str, int] = {code: i for i, code in enumerate(GATES)}
 GATE_TYPE: dict[str, str] = {
@@ -21,10 +23,24 @@ GATE_SHORT: dict[str, str] = {
     "SG2": "SG0–SG2",
     "SG3": "SG3",
     "SG4_ATD": "SG4 (AtD)",
-    "SG5_HYPERCARE": "Hypercare",
+    "SG5_HYPERCARE": "SG5 (Hypercare)",
     "SG6_ATO": "SG6 (AtO)",
     "CLOSURE": "Closure",
 }
+
+
+def gate_aliases(code: str, short: str) -> list[str]:
+    """Lower-case names a person may use for a gate: code, short, the bracket text ("AtD",
+    "Hypercare") and the bare stage number ("sg5", "sg0-2", "sg0-sg2")."""
+    low = short.lower()
+    names = [code.lower(), low, *re.findall(r"\(([^)]+)\)", low)]
+    names.append(re.sub(r"\s*\(.*\)", "", low).strip())
+    if "–" in low:
+        names.append(low.replace("–", "-"))
+        names.append(re.sub(r"sg(\d)[–-]sg(\d)", lambda m: f"sg{m[1]}-{m[2]}", low))
+    return [n for n in dict.fromkeys(names) if n]
+
+
 DECISION_GATES: frozenset[str] = frozenset({"SG4_ATD", "SG6_ATO"})
 
 GATE_OUTCOMES: dict[str, tuple[str, ...]] = {

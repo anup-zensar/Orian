@@ -199,6 +199,7 @@ def load_gate_inputs(db: Session, transition: Transition, gate: str) -> GateInpu
                 linked_module=r.linked_module,
                 title=r.playbook_item.title,
                 exception_ref=pending.get(r.id),
+                key_deliverable=bool(r.playbook_item.key_deliverable),
             )
         )
         readiness_items.append(

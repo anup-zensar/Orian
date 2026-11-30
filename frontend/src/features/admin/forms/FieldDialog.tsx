@@ -81,7 +81,7 @@ export function FieldDialog(props: { field?: IntakeFieldAdmin; onClose: () => vo
     : isList && !optionList
       ? 'Choose a dropdown list.'
       : needsTypes
-        ? 'Tick at least one project type that requires this field.'
+        ? 'Tick at least one transition type that requires this field.'
         : null;
 
   const done = () => {
@@ -233,21 +233,21 @@ export function FieldDialog(props: { field?: IntakeFieldAdmin; onClose: () => vo
                   >
                     <option value="never">No, it is optional</option>
                     <option value="always">Yes, always</option>
-                    <option value="by_project_type">Only for some project types</option>
+                    <option value="by_project_type">Only for some transition types</option>
                   </Select>
                 </Field>
                 {requiredMode === 'by_project_type' && (
                   <CheckGroup
-                    label="Required for these project types"
-                    hint="Add the project type first, then tick it here."
+                    label="Required for these transition types"
+                    hint="Add the transition type first, then tick it here."
                     options={projectTypes.map((p) => ({ value: p.code, label: p.label }))}
                     value={requiredTypes}
                     onChange={setRequiredTypes}
                   />
                 )}
                 <CheckGroup
-                  label="Show it only for these project types"
-                  hint="Optional. Leave all unticked to show it for every project type."
+                  label="Show it only for these transition types"
+                  hint="Optional. Leave all unticked to show it for every transition type."
                   options={projectTypes.map((p) => ({ value: p.code, label: p.label }))}
                   value={appliesTypes}
                   onChange={setAppliesTypes}

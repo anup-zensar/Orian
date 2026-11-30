@@ -186,7 +186,8 @@ def step5_readiness_and_chaser(w: Walker) -> None:
     assert check["verdict_label"] == "Not ready for SG4 (AtD)"
     assert check["narrative_by"] == "Orion agent"
     assert {"S45-014", "FW-008", "FW-035"} <= blocking_ids(check)
-    assert [g["item_id"] for g in check["critical_gaps"]] == ["S45-014"]
+    # A5: the key deliverables due at AtD that are not done (OCET, support model) are critical too
+    assert [g["item_id"] for g in check["critical_gaps"]] == ["S45-014", "FW-008", "FW-035"]
     assert [e["ref"] for e in check["pending_exceptions"]] == ["EX-01"]
     assert [c["id"] for c in check["open_conditions"]] == ["CON-001"]
     assert {f["metric_id"] for f in check["failed_evals"]} == {"EV-03", "EV-12"}
@@ -236,7 +237,7 @@ def step5_readiness_and_chaser(w: Walker) -> None:
 # --------------------------------------------------------------------------------------------------
 def ocet_line_payload(line: dict[str, Any], **changes: Any) -> dict[str, Any]:
     keys = [
-        "id", "line_key", "category", "description", "vendor", "pricing_basis", "base_amount",
+        "id", "line_key", "category", "application", "support_cost_owner", "description", "vendor", "pricing_basis", "base_amount",
         "growth_pct", "year_overrides", "override_reason", "input_owner_role", "input_status",
     ]  # fmt: skip
     payload = {k: line[k] for k in keys}
@@ -323,12 +324,12 @@ def step7_support_model(w: Walker) -> None:
     agreed = w.get(f"/transitions/{TR}/support-model", "U01")
     assert (agreed.get("support_model") or agreed)["status"] == "Agreed"
 
-    # The PowerPoint: 5 slides, the answer appears on the questions slide.
+    # The PowerPoint: 9 slides, the answer appears on the questions slide.
     export = w.post(f"/support-models/{support_id}/pptx", "U01")
     assert export["filename"].endswith(".pptx")
     download = w.get(f"/evidence/{export['evidence_id']}/download", "U01")
     deck = Presentation(io.BytesIO(download.content))
-    assert len(deck.slides) == 5
+    assert len(deck.slides) == 9
     deck_text = " ".join(
         shape.text_frame.text for s in deck.slides for shape in s.shapes if shape.has_text_frame
     )
@@ -411,7 +412,8 @@ def step9_atd(w: Walker) -> None:
     )
     transition = w.get(f"/transitions/{TR}", "U01")
     assert transition["current_gate"] == "SG5_HYPERCARE"
-    assert transition["next_decision_date"] is None
+    # Derived: after the AtD gate the next decision is the AtO date (seed: 120 days out).
+    assert transition["next_decision_date"] is not None
 
 
 # --------------------------------------------------------------------------------------------------

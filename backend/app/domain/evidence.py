@@ -1,4 +1,8 @@
-"""Evidence: list, add (upload / link / email sign-off), review, download (FR-033, spec 8.7 d, 10.5).
+"""Evidence: list, add (upload / link / email sign-off), Orion validation, download (FR-033, spec 8.7 d, 10.5).
+
+Nobody validates evidence by hand: right after it is added the Orion agent checks it (``AIService.
+validate_evidence``) and sets Accepted (shown as "Validated") or Rejected with the reason. The submitter
+is told about a rejection and submits again. ``review_evidence`` stays as an API-only override.
 
 Files are stored through the ``DocumentStore`` service (mock SharePoint on local disk). The service
 enforces the size and extension rules; ``read_upload`` additionally stops reading an oversized upload
@@ -9,24 +13,25 @@ from __future__ import annotations
 
 import mimetypes
 import re
+from html import escape
 from pathlib import PurePosixPath
 from typing import BinaryIO
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app import clock
 from app.access import ensure_transition_role, transition_denial
 from app.config import get_settings
-from app.domain import audit, cfg
+from app.domain import audit, cfg, notify
 from app.domain.ids import next_id
 from app.domain.records import find_item, get_transition, person, users_by_id
-from app.errors import BadRequest, NotFound
+from app.errors import BadRequest, Conflict, NotFound
 from app.models import Evidence, Transition, TransitionItem, User
 from app.permissions import Perm
-from app.rules.constants import ACTOR_HUMAN
+from app.rules.constants import ACTOR_HUMAN, ACTOR_ORION, DONE_STATUSES
 from app.schemas.records import EvidenceFilters, EvidenceOut, EvidenceReviewIn
-from app.services.factory import get_document_store
+from app.services.factory import get_ai_service, get_document_store
 
 EVIDENCE_FIELDS = ("transition_item_id", "title", "type", "url", "file_path", "text", "status")
 REVIEW_FIELDS = ("status", "reviewed_by", "reviewed_at", "review_note")
@@ -87,6 +92,8 @@ def evidence_out(
         reviewed_by=person(users, evidence.reviewed_by),
         reviewed_at=evidence.reviewed_at,
         review_note=evidence.review_note,
+        # validated by Orion = checked with no human reviewer (no extra column needed)
+        validated_by_orion=evidence.reviewed_at is not None and evidence.reviewed_by is None,
         created_at=evidence.created_at,
         can_review=allowed,
         review_denied_reason=denial,
@@ -216,6 +223,99 @@ def add_evidence(
         transition_id=transition.id,
         after=_snapshot(evidence, EVIDENCE_FIELDS),
     )
+    validate_new_evidence(
+        db, evidence, item, transition, filename, len(content) if content is not None else None
+    )
+    return evidence_out(db, evidence, item, users_by_id(db), user, transition)
+
+
+# --- Orion validation -----------------------------------------------------------------------------
+def validate_new_evidence(
+    db: Session,
+    evidence: Evidence,
+    item: TransitionItem | None,
+    transition: Transition,
+    file_name: str | None,
+    file_size: int | None,
+) -> None:
+    """Ask the Orion agent for a verdict and store it (status, reason, audit, notify on rejection).
+
+    Public: the support-model PPT export runs it on the evidence it generates."""
+    playbook = item.playbook_item if item else None
+    verdict = get_ai_service().validate_evidence(
+        item_id=playbook.id if playbook else None,
+        item_title=playbook.title if playbook else None,
+        item_keywords=getattr(playbook, "keywords", "") or "" if playbook else "",
+        item_description=getattr(playbook, "description", "") or "" if playbook else "",
+        evidence_type=evidence.type,
+        title=evidence.title,
+        file_name=file_name,
+        file_size=file_size,
+        url=evidence.url or None,
+        text=evidence.text,
+    )
+    before = _snapshot(evidence, REVIEW_FIELDS)
+    valid = verdict["verdict"] == "valid"
+    evidence.status = "Accepted" if valid else "Rejected"
+    evidence.reviewed_by = None
+    evidence.reviewed_at = clock.now()
+    evidence.review_note = str(verdict["reason"])
+    db.flush()
+    audit.record(
+        db,
+        actor=None,
+        actor_type=ACTOR_ORION,
+        entity="Evidence",
+        entity_id=evidence.id,
+        action="validated" if valid else "rejected",
+        transition_id=evidence.transition_id,
+        before=before,
+        after=_snapshot(evidence, REVIEW_FIELDS),
+        note=evidence.review_note,
+    )
+    if not valid:
+        _notify_rejected(db, evidence, transition)
+
+
+def _notify_rejected(db: Session, evidence: Evidence, transition: Transition) -> None:
+    if not evidence.submitted_by:
+        return
+    link = f"/transitions/{transition.id}/evidence"
+    text = f"Orion rejected your evidence {evidence.title} for {transition.name}: {evidence.review_note}"
+    base = get_settings().app_base_url.rstrip("/") + link
+    notify.deliver(
+        db,
+        user_ids=[evidence.submitted_by],
+        text=text,
+        link=link,
+        email_subject=f"Evidence rejected: {transition.name}",
+        email_html=(
+            f"<p>{escape(text)}</p>"
+            f'<p>Please submit it again. <a href="{escape(base)}">Open the Evidence tab</a></p>'
+        ),
+        related_ids=[transition.id, evidence.id],
+    )
+
+
+def revalidate_evidence(db: Session, evidence_id: str, user: User) -> EvidenceOut:
+    """Re-run the Orion check for a Submitted row (e.g. one added before validation existed)."""
+    evidence = db.get(Evidence, evidence_id)
+    if evidence is None:
+        raise NotFound(f"Evidence {evidence_id} not found")
+    transition = get_transition(db, evidence.transition_id)
+    ensure_transition_role(db, user, transition, Perm.MANAGE_EVIDENCE)
+    if evidence.status != "Submitted":
+        raise Conflict(f"Evidence {evidence.id} is already {evidence.status.lower()}")
+    item = _item_for(db, evidence)
+    file_name: str | None = None
+    file_size: int | None = None
+    if evidence.file_path:
+        file_name = PurePosixPath(evidence.file_path.replace("\\", "/")).name
+        try:
+            file_size = len(get_document_store().read(evidence.file_path))
+        except Exception:  # noqa: BLE001 - a missing stored file is judged by name only
+            file_size = None
+    validate_new_evidence(db, evidence, item, transition, file_name, file_size)
     return evidence_out(db, evidence, item, users_by_id(db), user, transition)
 
 
@@ -231,6 +331,28 @@ def review_evidence(
     ensure_transition_role(db, user, transition, _review_perm(item))
     if body.decision == "Reject" and not body.note.strip():
         raise BadRequest("Rejection needs a note", ["Rejection needs a note"])
+
+    if (
+        body.decision == "Reject"
+        and evidence.status == "Accepted"
+        and item is not None
+        and item.status in DONE_STATUSES
+        and item.playbook_item.requires_evidence
+    ):
+        others = db.scalar(
+            select(func.count())
+            .select_from(Evidence)
+            .where(
+                Evidence.transition_item_id == item.id,
+                Evidence.status == "Accepted",
+                Evidence.id != evidence.id,
+            )
+        )
+        if not others:
+            raise Conflict(
+                f"Reopen {item.playbook_item_id} first: it is {item.status} and this is its "
+                "only validated evidence."
+            )
 
     before = _snapshot(evidence, REVIEW_FIELDS)
     evidence.status = "Accepted" if body.decision == "Accept" else "Rejected"

@@ -112,11 +112,9 @@ def test_project_types_keep_old_fields_and_gain_flags(ref) -> None:
     by_code = {p["code"]: p for p in ref["project_types"]}
     for code in ("Agentic AI",):
         assert by_code[code]["has_ai_profile"] and by_code[code]["has_eval_metrics"]
-        assert by_code[code]["required_intake_fields"] == [
-            "audience",
-            "write_actions",
-            "sensitive_data",
-        ]
+        # CR-04 (review 2): audience, write actions and sensitive data left the intake form, so the
+        # AI type no longer requires them (the Admin can require them again per type).
+        assert by_code[code]["required_intake_fields"] == []
     for code in ("Normal", "Infrastructure"):
         assert not by_code[code]["has_ai_profile"] and not by_code[code]["has_eval_metrics"]
 
@@ -202,7 +200,7 @@ def test_enums_keep_their_keys_and_values(ref) -> None:
     }
     e = ref["enums"]
     assert e["severities"] == ["Critical", "Major", "Minor"]
-    assert e["evidence_types"] == ["Document", "Link", "Email sign-off", "Recording", "Generated"]
+    assert e["evidence_types"] == ["Document", "Link", "Email sign-off", "Recording", "Image"]
     assert e["action_priorities"] == ["High", "Medium", "Low"]
     assert e["defect_priorities"] == ["P1", "P2", "P3", "P4"]
     assert e["item_sources"] == ["FRAMEWORK", "AI_PLAYBOOK", "PORTFOLIO", "COMMON"]
@@ -227,7 +225,14 @@ def test_new_additive_keys(ref) -> None:
         {"value", "label", "description", "meta", "active"} <= set(o) for o in lists["regions"]
     )
     keys = [f["key"] for f in ref["intake_fields"]]
-    assert keys[:4] == ["name", "servicenow_project_id", "project_type", "portfolio"]
+    # CR-04: the ServiceNow "Project type" custom field sits before the built-in transition type.
+    assert keys[:5] == [
+        "name",
+        "servicenow_project_id",
+        "servicenow_project_type",
+        "project_type",
+        "portfolio",
+    ]
     assert {f["key"] for f in ref["intake_fields"] if f["structural"]} == {
         "name",
         "project_type",

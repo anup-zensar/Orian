@@ -19,7 +19,7 @@ const useStyles = makeStyles({
 const TITLES: Record<string, string> = {
   stage_review: 'Stage review outcome',
   decision: 'Gate decision',
-  closure: 'Closure',
+  closure: 'Record project closure',
 };
 
 /** Closure checklist (spec 8.7e): derived live from the readiness check. */
@@ -78,6 +78,12 @@ export function DecisionPanel(props: {
   return (
     <div className={s.root}>
       <Subtitle2 as="h3">{TITLES[gate.type] ?? 'Outcome'}</Subtitle2>
+      {gate.type === 'closure' && (
+        <Caption1>
+          Closure is not a stage gate: the project manager closes the project code in ServiceNow.
+          Record it here so the transition shows Closed.
+        </Caption1>
+      )}
       {gate.type === 'closure' && <ClosureChecklist readiness={readiness} />}
       <Toolbar>
         {readiness.decision_options.map((o) => (

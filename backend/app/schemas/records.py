@@ -40,6 +40,7 @@ class EvidenceOut(BaseModel):
     reviewed_by: PersonRef | None
     reviewed_at: datetime | None
     review_note: str | None
+    validated_by_orion: bool  # checked by the Orion agent (no human reviewer)
     created_at: datetime
     can_review: bool  # current user may Accept/Reject (OR focal for B/T items, IRM for C)
     review_denied_reason: str | None

@@ -1,4 +1,4 @@
-"""Support model PPT builder (spec 10.6.2): exactly five slides, footer, landscape content."""
+"""Support model PPT builder (spec 10.6.2): exactly nine slides, footer, landscape content."""
 
 from __future__ import annotations
 
@@ -36,9 +36,9 @@ def _voc():
     return MockSupportModelGenerator().generate({"name": "Medallia VOC"}, {})
 
 
-def test_five_slides_16_9_and_footer():
+def test_nine_slides_16_9_and_footer():
     prs = _open(_voc())
-    assert len(prs.slides) == 5
+    assert len(prs.slides) == 9
     assert prs.slide_width * 9 == prs.slide_height * 16
     for slide in prs.slides:
         assert "Confidential" in _texts(slide)
@@ -83,7 +83,7 @@ def test_minimal_and_hostile_landscape():
     }
     meta = {"transition_name": "T", "portfolio": "P", "version": 1, "date": "2026-01-01"}
     prs = _open(landscape, meta)
-    assert len(prs.slides) == 5
+    assert len(prs.slides) == 9
     assert "Tiny app" in _texts(prs.slides[1])
 
 
@@ -111,3 +111,37 @@ def test_questions_slide_shows_answers_and_lists_open_ones():
 def test_questions_slide_without_answers_keeps_the_open_list():
     text = _texts(_open(_voc()).slides[4])
     assert "Answered questions" not in text and "1. Confirm L2/L3 split" in text
+
+
+def test_support_slides_appended():
+    prs = _open(_voc())
+    titles = [_texts(prs.slides[i]) for i in range(5, 9)]
+    assert "Incident support flow" in titles[0] and "Route to support team" in titles[0]
+    assert "User access management flow" in titles[1]
+    assert (
+        "Support scenarios and teams" in titles[2] and "To be confirmed with the team" in titles[2]
+    )
+    assert "Environments and monitoring" in titles[3] and "UAT" in titles[3]
+
+
+def test_third_party_mode_is_a_short_flow():
+    landscape = {
+        "central_app": "FR app",
+        "support_mode": "third_party",
+        "third_party": {"name": "Partner Ltd", "contact": "+33 1 00 00 00 00"},
+    }
+    prs = _open(landscape)
+    assert len(prs.slides) == 9
+    assert "Partner Ltd" in _texts(prs.slides[5])
+    assert "+33 1 00 00 00 00" in _texts(prs.slides[6])
+
+
+def test_generator_fills_support_fields_and_old_landscape_loads():
+    from app.schemas.support_models import LandscapeIn
+
+    generic = MockSupportModelGenerator().generate({"name": "Some App"}, {})
+    model = LandscapeIn.model_validate(generic)
+    assert model.incident_flow and model.uam_flow and model.support_scenarios
+    assert all(s.contact == "To be confirmed with the team" for s in model.support_scenarios)
+    old = LandscapeIn.model_validate({"central_app": "Old"})
+    assert old.support_mode == "components" and old.routing == []

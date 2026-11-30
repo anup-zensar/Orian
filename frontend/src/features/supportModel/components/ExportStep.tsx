@@ -5,6 +5,7 @@ import { download } from '../../../api/client';
 import { Panel } from './Panel';
 import { useSuccessToast } from '../../admin/useSavedToast';
 import { useApiErrorToast } from '../../../hooks/useApiErrorToast';
+import { useOptionLabel } from '../../reference/options';
 import { usePerm } from '../../gates/usePerm';
 import { useGeneratePptx, type SupportModel } from '../api';
 
@@ -25,6 +26,7 @@ export function ExportStep(props: { transitionId: string; model: SupportModel })
   const showError = useApiErrorToast();
   const notify = useSuccessToast();
   const { model } = props;
+  const optionLabel = useOptionLabel();
   const gen = useGeneratePptx(props.transitionId);
   // Exporting is allowed after the model is agreed (read-only for editing), so gate on the role only.
   const perm = usePerm('edit_support_model', props.transitionId);
@@ -84,11 +86,11 @@ export function ExportStep(props: { transitionId: string; model: SupportModel })
               <strong>{it.item_id}</strong> {it.title}
             </Body1>
             <Badge appearance="tint" color={it.status === 'Complete' ? 'success' : 'informative'}>
-              {it.status}
+              {optionLabel('item_statuses_technical', it.status)}
             </Badge>
           </div>
         ))}
-        <Caption1>These items become Complete when the support model is agreed.</Caption1>
+        <Caption1>These items become Completed when the support model is agreed.</Caption1>
       </Panel>
     </div>
   );

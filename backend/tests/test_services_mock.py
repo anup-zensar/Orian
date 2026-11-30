@@ -56,7 +56,7 @@ def test_servicenow_hit_and_miss():
     assert project is not None
     assert project["project_id"] == "PRJ0052210"
     assert project["pm"] == "Daniel Brooks"
-    assert project["project_type"] == "Agentic AI"
+    assert project["servicenow_project_type"] == "IT Project"
     assert svc.get_project("PRJ0000000") is None
 
 

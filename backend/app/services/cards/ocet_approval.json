@@ -4,7 +4,7 @@
   "version": "1.5",
   "body": [
     { "type": "TextBlock", "text": "OCET approval request – ${transition_name}", "weight": "Bolder", "size": "Medium", "wrap": true },
-    { "type": "TextBlock", "text": "Version ${version} · 5-year total ${total_5y} ${currency} · ${variance_text}", "isSubtle": true, "spacing": "None", "wrap": true },
+    { "type": "TextBlock", "text": "Version ${version} · 5-year total ${total_5y} ${currency} · CTO ${cto_total} · net ${net_total} · ${variance_text}", "isSubtle": true, "spacing": "None", "wrap": true },
     {
       "type": "FactSet",
       "facts": [{ "$data": "${top_categories}", "title": "${category}", "value": "${amount}" }]

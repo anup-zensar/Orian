@@ -110,6 +110,155 @@
             "type": "recording",
             "ref": "Walkthrough 00:12:40–00:18:05"
           }
+        ],
+        "support_mode": "components",
+        "incident_flow": [
+          {
+            "title": "Report IT issue",
+            "owner": "End user / retailer",
+            "detail": "Reports the problem to the service desk"
+          },
+          {
+            "title": "Acknowledge",
+            "owner": "Service desk L1.5",
+            "detail": "Create ticket, confirm status"
+          },
+          {
+            "title": "Triage",
+            "owner": "Service desk L1.5",
+            "detail": "Classify, reproduce, basic checks"
+          },
+          {
+            "title": "Escalate",
+            "owner": "Service desk L1.5",
+            "detail": "Add evidence, impact and priority if not resolved"
+          },
+          {
+            "title": "Route to support team",
+            "owner": "Service desk L1.5",
+            "detail": "By issue type, see routing table"
+          },
+          {
+            "title": "Restore",
+            "owner": "Application support / integration / service provider",
+            "detail": "Fix or workaround"
+          },
+          {
+            "title": "Update user",
+            "owner": "Service desk L1.5",
+            "detail": "Share the fix or workaround"
+          },
+          {
+            "title": "Validate and close",
+            "owner": "End user / retailer",
+            "detail": "Confirm service is restored"
+          }
+        ],
+        "routing": [
+          {
+            "issue_type": "Survey portal / application issue",
+            "team": "KPMG application support"
+          },
+          {
+            "issue_type": "SFTP / MDH data flow",
+            "team": "Integration SOM"
+          },
+          {
+            "issue_type": "SSO / identity (Entra ID)",
+            "team": "Identity team"
+          },
+          {
+            "issue_type": "Platform outage",
+            "team": "Medallia support"
+          }
+        ],
+        "ticket_fields": [
+          "User / site",
+          "Timestamp",
+          "Portal URL",
+          "Survey or response ID",
+          "Screenshot / error",
+          "Business impact"
+        ],
+        "uam_flow": [
+          {
+            "title": "Email request (add / modify / delete)",
+            "owner": "Requester",
+            "detail": ""
+          },
+          {
+            "title": "Validate request",
+            "owner": "Service desk",
+            "detail": "Identity, required fields, need. Invalid: return or reject"
+          },
+          {
+            "title": "Confirm line-manager approval",
+            "owner": "Service desk",
+            "detail": ""
+          },
+          {
+            "title": "Obtain OLM approval",
+            "owner": "Service desk",
+            "detail": "Only if OLM approval is needed"
+          },
+          {
+            "title": "Fulfil request",
+            "owner": "Application support",
+            "detail": ""
+          },
+          {
+            "title": "Verify and record",
+            "owner": "Application support",
+            "detail": "Access check, audit trail"
+          },
+          {
+            "title": "Notify and close",
+            "owner": "Service desk",
+            "detail": ""
+          }
+        ],
+        "environments": [
+          {
+            "name": "UAT",
+            "url": "https://uat.example-voc.shell.com (to be confirmed)"
+          },
+          {
+            "name": "Production",
+            "url": "https://voc.example.shell.com (to be confirmed)"
+          }
+        ],
+        "proactive_alerts": [
+          "Platform availability alert from Medallia",
+          "SFTP transfer failure alert",
+          "MDH data load failure alert"
+        ],
+        "solution_overview": "Medallia VOC is a SaaS platform on Medallia's own AWS. Survey data flows to MDH through SFTP and Logic Apps middleware; access uses Shell SSO. Taken from the SAD / HLD (to be confirmed).",
+        "support_scenarios": [
+          {
+            "scenario": "Survey portal not available",
+            "team": "Medallia support",
+            "contact": "To be confirmed with the team"
+          },
+          {
+            "scenario": "Survey data missing in MDH",
+            "team": "Integration SOM",
+            "contact": "To be confirmed with the team"
+          },
+          {
+            "scenario": "Cannot sign in (SSO)",
+            "team": "Identity team",
+            "contact": "To be confirmed with the team"
+          },
+          {
+            "scenario": "Site cannot reach the portal",
+            "team": "Site systems team (first contact)",
+            "contact": "To be confirmed with the team"
+          },
+          {
+            "scenario": "Configuration change or defect",
+            "team": "KPMG (supplier)",
+            "contact": "To be confirmed with the team"
+          }
         ]
       }
     }

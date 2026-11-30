@@ -3,7 +3,7 @@
 // register (CR-03) sits on this page: a heatmap cell filters it in place; a KPI tile opens /transitions
 // with the same URL filters. Old deep links (/control-tower?portfolio=X) still show the filtered tower.
 import { useState } from 'react';
-import { Button, Caption1, Tag, makeStyles, tokens } from '@fluentui/react-components';
+import { Button, Tag, makeStyles, tokens } from '@fluentui/react-components';
 import { ArrowRight16Regular } from '@fluentui/react-icons';
 import { useNavigate } from 'react-router';
 import { EmptyState } from '../../components/EmptyState';
@@ -14,6 +14,7 @@ import { LoadingState } from '../../components/LoadingState';
 import { PageHeader } from '../../components/PageHeader';
 import { SectionCard } from '../../components/SectionCard';
 import { useInsights } from '../orion/api';
+import { FilterBar } from '../transitions/FilterBar';
 import { TransitionRegisterTable } from '../transitions/TransitionRegisterTable';
 import { useUrlFilters } from '../transitions/useUrlFilters';
 import { useControlTower } from './api';
@@ -43,13 +44,6 @@ const useStyles = makeStyles({
     alignItems: 'start',
   },
   register: { marginBottom: tokens.spacingVerticalL },
-  filtered: {
-    display: 'flex',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: tokens.spacingHorizontalS,
-    marginBottom: tokens.spacingVerticalM,
-  },
 });
 
 /** URL for /transitions from a set of filter keys (the same keys the register filters use). */
@@ -63,7 +57,7 @@ function transitionsLink(filters: Record<string, string | undefined>) {
 export function ControlTowerPage() {
   const s = useStyles();
   const navigate = useNavigate();
-  const { filters, clear, notice } = useUrlFilters();
+  const { filters, update, clear, notice } = useUrlFilters();
   // Heatmap cell = portfolio + gate, applied to the register below (not to the URL).
   const [cell, setCell] = useState<{ portfolio: string; gate: string } | null>(null);
   const ct = useControlTower(filters);
@@ -80,10 +74,6 @@ export function ControlTowerPage() {
     (t) => !cell || (t.portfolio === cell.portfolio && t.current_gate === cell.gate),
   );
   const gateShort = (code: string) => d?.heatmap.gates.find((g) => g.code === code)?.short ?? code;
-  const filterCount = Object.keys(filters).length;
-  const filterText = Object.entries(filters)
-    .map(([k, v]) => `${k.replace(/_/g, ' ')} ${v}`)
-    .join(', ');
 
   return (
     <>
@@ -100,17 +90,7 @@ export function ControlTowerPage() {
           </Button>
         }
       />
-      {(filterCount > 0 || notice) && (
-        <div className={s.filtered} role="status">
-          {filterCount > 0 && <Caption1>Filtered view: {filterText}</Caption1>}
-          {notice && <Caption1>{notice}</Caption1>}
-          {filterCount > 0 && (
-            <Button size="small" appearance="subtle" onClick={clear}>
-              Clear filters
-            </Button>
-          )}
-        </div>
-      )}
+      <FilterBar filters={filters} update={update} clear={clear} notice={notice} />
 
       {ct.isLoading ? (
         <LoadingState rows={8} />
@@ -135,11 +115,7 @@ export function ControlTowerPage() {
           </div>
 
           <div className={s.pair}>
-            <SectionCard title="M&C portfolio view – transitions in play">
-              <Caption1>
-                Portfolio × gate readiness heatmap · count of transitions · colour = worst RAG ·
-                click a cell to filter the register
-              </Caption1>
+            <SectionCard title="Portfolio × gate readiness heatmap">
               <Heatmap
                 data={d.heatmap}
                 selectedPortfolio={cell?.portfolio}

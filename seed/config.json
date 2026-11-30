@@ -75,11 +75,7 @@
       "sort_order": 1,
       "has_ai_profile": true,
       "has_eval_metrics": true,
-      "required_intake_fields": [
-        "audience",
-        "write_actions",
-        "sensitive_data"
-      ],
+      "required_intake_fields": [],
       "synonyms": [
         "AI transition",
         "Agentic AI",
@@ -404,20 +400,20 @@
       "meta_fields": [],
       "items": [
         {
-          "value": "Run",
-          "label": "Run",
+          "value": "PoC",
+          "label": "PoC",
           "description": "",
           "meta": {}
         },
         {
-          "value": "Change",
-          "label": "Change",
+          "value": "Low",
+          "label": "Low",
           "description": "",
           "meta": {}
         },
         {
-          "value": "Grow",
-          "label": "Grow",
+          "value": "High impact",
+          "label": "High impact",
           "description": "",
           "meta": {}
         }
@@ -433,20 +429,20 @@
       "meta_fields": [],
       "items": [
         {
-          "value": "Waterfall",
-          "label": "Waterfall",
-          "description": "",
-          "meta": {}
-        },
-        {
           "value": "Agile",
           "label": "Agile",
           "description": "",
           "meta": {}
         },
         {
-          "value": "AI / Agentic",
-          "label": "AI / Agentic",
+          "value": "Waterfall",
+          "label": "Waterfall",
+          "description": "",
+          "meta": {}
+        },
+        {
+          "value": "DevSecOps",
+          "label": "DevSecOps",
           "description": "",
           "meta": {}
         }
@@ -590,7 +586,7 @@
         },
         {
           "value": "Email sign-off",
-          "label": "Email sign-off",
+          "label": "Email",
           "description": "",
           "meta": {
             "needs": "text",
@@ -607,12 +603,12 @@
           }
         },
         {
-          "value": "Generated",
-          "label": "Generated",
-          "description": "",
+          "value": "Image",
+          "label": "Image",
+          "description": "png, jpg, jpeg or gif",
           "meta": {
-            "needs": "none",
-            "system": true
+            "needs": "file",
+            "system": false
           }
         }
       ],
@@ -1026,52 +1022,82 @@
           "key": "default_owner_role",
           "type": "role",
           "label": "Default input owner role"
+        },
+        {
+          "key": "is_saving",
+          "type": "boolean",
+          "label": "Saving (CTO): subtracted from cost"
         }
       ],
       "items": [
         {
-          "value": "Hosting / cloud",
-          "label": "Hosting / cloud",
+          "value": "3rd Party Hosting",
+          "label": "3rd Party Hosting",
           "description": "",
           "meta": {
             "default_growth_pct": 10,
-            "default_owner_role": null
+            "default_owner_role": null,
+            "is_saving": false
           }
         },
         {
-          "value": "Application maintenance (AMS)",
-          "label": "Application maintenance (AMS)",
+          "value": "3rd Party Support",
+          "label": "3rd Party Support",
+          "description": "",
+          "meta": {
+            "default_growth_pct": 0,
+            "default_owner_role": null,
+            "is_saving": false
+          }
+        },
+        {
+          "value": "3rd Party Telecoms",
+          "label": "3rd Party Telecoms",
+          "description": "",
+          "meta": {
+            "default_growth_pct": 0,
+            "default_owner_role": null,
+            "is_saving": false
+          }
+        },
+        {
+          "value": "Application Maintenance",
+          "label": "Application Maintenance",
           "description": "",
           "meta": {
             "default_growth_pct": 3,
-            "default_owner_role": null
+            "default_owner_role": null,
+            "is_saving": false
           }
         },
         {
-          "value": "Licences",
-          "label": "Licences",
+          "value": "Licenses",
+          "label": "Licenses",
           "description": "",
           "meta": {
             "default_growth_pct": 0,
-            "default_owner_role": null
+            "default_owner_role": null,
+            "is_saving": false
           }
         },
         {
-          "value": "Third-party support",
-          "label": "Third-party support",
+          "value": "Offshore Resourcing",
+          "label": "Offshore Resourcing",
           "description": "",
           "meta": {
             "default_growth_pct": 0,
-            "default_owner_role": null
+            "default_owner_role": null,
+            "is_saving": false
           }
         },
         {
-          "value": "AI tokens / inference",
-          "label": "AI tokens / inference",
+          "value": "Onshore Resourcing",
+          "label": "Onshore Resourcing",
           "description": "",
           "meta": {
-            "default_growth_pct": 15,
-            "default_owner_role": null
+            "default_growth_pct": 0,
+            "default_owner_role": null,
+            "is_saving": false
           }
         },
         {
@@ -1080,7 +1106,87 @@
           "description": "",
           "meta": {
             "default_growth_pct": 0,
-            "default_owner_role": null
+            "default_owner_role": null,
+            "is_saving": false
+          }
+        },
+        {
+          "value": "Software as a Service",
+          "label": "Software as a Service",
+          "description": "",
+          "meta": {
+            "default_growth_pct": 15,
+            "default_owner_role": null,
+            "is_saving": false
+          }
+        },
+        {
+          "value": "Managed Service",
+          "label": "Managed Service",
+          "description": "",
+          "meta": {
+            "default_growth_pct": 0,
+            "default_owner_role": null,
+            "is_saving": false
+          }
+        },
+        {
+          "value": "Cost Take Out",
+          "label": "Cost Take Out",
+          "description": "Saving (CTO): entered as a positive amount and subtracted from cost",
+          "meta": {
+            "default_growth_pct": 0,
+            "default_owner_role": null,
+            "is_saving": true
+          }
+        }
+      ],
+      "is_builtin": true
+    },
+    {
+      "key": "ocet_cost_owners",
+      "label": "Support cost owners",
+      "description": "Who pays the support cost after go-live",
+      "group": "OCET",
+      "structural": false,
+      "meta_fields": [
+        {
+          "key": "is_ours",
+          "type": "boolean",
+          "label": "Shown in its own box (our cost)"
+        }
+      ],
+      "items": [
+        {
+          "value": "Project",
+          "label": "Project",
+          "description": "",
+          "meta": {
+            "is_ours": false
+          }
+        },
+        {
+          "value": "ET SOM",
+          "label": "ET SOM",
+          "description": "Enterprise SOM",
+          "meta": {
+            "is_ours": false
+          }
+        },
+        {
+          "value": "Mobility SOM",
+          "label": "Mobility SOM",
+          "description": "",
+          "meta": {
+            "is_ours": true
+          }
+        },
+        {
+          "value": "Other",
+          "label": "Other",
+          "description": "",
+          "meta": {
+            "is_ours": false
           }
         }
       ],
@@ -1323,7 +1429,7 @@
         },
         {
           "value": "Accepted",
-          "label": "Accepted",
+          "label": "Validated",
           "description": "",
           "meta": {}
         },
@@ -1597,7 +1703,7 @@
         },
         {
           "value": "Complete",
-          "label": "Complete",
+          "label": "Completed",
           "description": "",
           "meta": {}
         },
@@ -1609,7 +1715,7 @@
         },
         {
           "value": "N/A",
-          "label": "N/A",
+          "label": "Not applicable",
           "description": "",
           "meta": {}
         }
@@ -1638,7 +1744,7 @@
         },
         {
           "value": "Complete",
-          "label": "Complete",
+          "label": "Completed",
           "description": "",
           "meta": {}
         },
@@ -1650,7 +1756,7 @@
         },
         {
           "value": "N/A",
-          "label": "N/A",
+          "label": "Not applicable",
           "description": "",
           "meta": {}
         }
@@ -1816,6 +1922,35 @@
       "is_builtin": false
     },
     {
+      "key": "servicenow_project_types",
+      "label": "Project type (ServiceNow)",
+      "description": "ServiceNow project types.",
+      "group": "Intake",
+      "structural": false,
+      "meta_fields": [],
+      "items": [
+        {
+          "value": "IT Project",
+          "label": "IT Project",
+          "description": "",
+          "meta": {}
+        },
+        {
+          "value": "IT Consultancy",
+          "label": "IT Consultancy",
+          "description": "",
+          "meta": {}
+        },
+        {
+          "value": "IT Enhancement",
+          "label": "IT Enhancement",
+          "description": "",
+          "meta": {}
+        }
+      ],
+      "is_builtin": false
+    },
+    {
       "key": "application_tiers",
       "label": "Application tier",
       "description": "Service tier of the application.",
@@ -1905,9 +2040,33 @@
       "sort_order": 1
     },
     {
-      "key": "project_type",
+      "key": "servicenow_project_type",
       "label": "Project type",
-      "help": "",
+      "help": "The ServiceNow project type",
+      "type": "select",
+      "option_list": "servicenow_project_types",
+      "visible": true,
+      "required_mode": "never",
+      "required_for_project_types": [],
+      "applies_to_project_types": [],
+      "applies_to_portfolios": [],
+      "section": "Transition details",
+      "show_on_overview": true,
+      "filterable": true,
+      "form": "intake",
+      "min": null,
+      "max": null,
+      "max_length": null,
+      "builtin": false,
+      "structural": false,
+      "active": true,
+      "sort_order": 2,
+      "show_in_list": true
+    },
+    {
+      "key": "project_type",
+      "label": "Transition type",
+      "help": "Standard, AI or other - decides the checklist",
       "type": "select",
       "option_list": "project_types",
       "visible": true,
@@ -1925,7 +2084,7 @@
       "builtin": true,
       "structural": true,
       "active": true,
-      "sort_order": 2
+      "sort_order": 3
     },
     {
       "key": "portfolio",
@@ -1948,7 +2107,7 @@
       "builtin": true,
       "structural": true,
       "active": true,
-      "sort_order": 3
+      "sort_order": 4
     },
     {
       "key": "region",
@@ -1971,7 +2130,7 @@
       "builtin": true,
       "structural": true,
       "active": true,
-      "sort_order": 4
+      "sort_order": 5
     },
     {
       "key": "market",
@@ -1994,7 +2153,7 @@
       "builtin": true,
       "structural": false,
       "active": true,
-      "sort_order": 5
+      "sort_order": 6
     },
     {
       "key": "audience",
@@ -2002,36 +2161,9 @@
       "help": "",
       "type": "select",
       "option_list": "audience",
-      "visible": true,
-      "required_mode": "by_project_type",
-      "required_for_project_types": [
-        "Agentic AI"
-      ],
-      "applies_to_project_types": [],
-      "applies_to_portfolios": [],
-      "section": "Transition details",
-      "show_on_overview": false,
-      "filterable": false,
-      "form": "intake",
-      "min": null,
-      "max": null,
-      "max_length": null,
-      "builtin": true,
-      "structural": false,
-      "active": true,
-      "sort_order": 6
-    },
-    {
-      "key": "write_actions",
-      "label": "Write actions",
-      "help": "",
-      "type": "select",
-      "option_list": "write_actions",
-      "visible": true,
-      "required_mode": "by_project_type",
-      "required_for_project_types": [
-        "Agentic AI"
-      ],
+      "visible": false,
+      "required_mode": "never",
+      "required_for_project_types": [],
       "applies_to_project_types": [],
       "applies_to_portfolios": [],
       "section": "Transition details",
@@ -2047,16 +2179,14 @@
       "sort_order": 7
     },
     {
-      "key": "sensitive_data",
-      "label": "Sensitive data",
+      "key": "write_actions",
+      "label": "Write actions",
       "help": "",
       "type": "select",
-      "option_list": "sensitive_data",
-      "visible": true,
-      "required_mode": "by_project_type",
-      "required_for_project_types": [
-        "Agentic AI"
-      ],
+      "option_list": "write_actions",
+      "visible": false,
+      "required_mode": "never",
+      "required_for_project_types": [],
       "applies_to_project_types": [],
       "applies_to_portfolios": [],
       "section": "Transition details",
@@ -2072,12 +2202,12 @@
       "sort_order": 8
     },
     {
-      "key": "target_gate",
-      "label": "Target gate",
+      "key": "sensitive_data",
+      "label": "Sensitive data",
       "help": "",
       "type": "select",
-      "option_list": "target_gate",
-      "visible": true,
+      "option_list": "sensitive_data",
+      "visible": false,
       "required_mode": "never",
       "required_for_project_types": [],
       "applies_to_project_types": [],
@@ -2093,6 +2223,29 @@
       "structural": false,
       "active": true,
       "sort_order": 9
+    },
+    {
+      "key": "target_gate",
+      "label": "Target gate",
+      "help": "",
+      "type": "select",
+      "option_list": "target_gate",
+      "visible": false,
+      "required_mode": "never",
+      "required_for_project_types": [],
+      "applies_to_project_types": [],
+      "applies_to_portfolios": [],
+      "section": "Transition details",
+      "show_on_overview": false,
+      "filterable": false,
+      "form": "intake",
+      "min": null,
+      "max": null,
+      "max_length": null,
+      "builtin": true,
+      "structural": false,
+      "active": true,
+      "sort_order": 10
     },
     {
       "key": "investment_type",
@@ -2115,7 +2268,7 @@
       "builtin": true,
       "structural": false,
       "active": true,
-      "sort_order": 10
+      "sort_order": 11
     },
     {
       "key": "delivery_method",
@@ -2138,7 +2291,7 @@
       "builtin": true,
       "structural": false,
       "active": true,
-      "sort_order": 11
+      "sort_order": 12
     },
     {
       "key": "description",
@@ -2161,7 +2314,7 @@
       "builtin": true,
       "structural": false,
       "active": true,
-      "sort_order": 12
+      "sort_order": 13
     },
     {
       "key": "or_focal_user_id",
@@ -2184,7 +2337,7 @@
       "builtin": true,
       "structural": true,
       "active": true,
-      "sort_order": 13
+      "sort_order": 14
     },
     {
       "key": "pm_user_id",
@@ -2207,7 +2360,7 @@
       "builtin": true,
       "structural": false,
       "active": true,
-      "sort_order": 14
+      "sort_order": 15
     },
     {
       "key": "architect_user_id",
@@ -2230,7 +2383,7 @@
       "builtin": true,
       "structural": false,
       "active": true,
-      "sort_order": 15
+      "sort_order": 16
     },
     {
       "key": "olm_user_id",
@@ -2253,7 +2406,7 @@
       "builtin": true,
       "structural": false,
       "active": true,
-      "sort_order": 16
+      "sort_order": 17
     },
     {
       "key": "irm_user_id",
@@ -2276,15 +2429,15 @@
       "builtin": true,
       "structural": false,
       "active": true,
-      "sort_order": 17
+      "sort_order": 18
     },
     {
       "key": "next_decision_date",
       "label": "Next decision date",
-      "help": "",
+      "help": "Worked out from the AtD and AtO dates",
       "type": "date",
       "option_list": null,
-      "visible": true,
+      "visible": false,
       "required_mode": "never",
       "required_for_project_types": [],
       "applies_to_project_types": [],
@@ -2299,12 +2452,12 @@
       "builtin": true,
       "structural": false,
       "active": true,
-      "sort_order": 18
+      "sort_order": 19
     },
     {
       "key": "project_status",
       "label": "Project status",
-      "help": "ServiceNow project phase",
+      "help": "Initiating = SG0 · Planning = SG0–SG2 · Executing = SG3 · Operating = SG4–SG5 · Closing = SG6 / Closure",
       "type": "select",
       "option_list": "project_statuses",
       "visible": true,
@@ -2322,7 +2475,7 @@
       "builtin": false,
       "structural": false,
       "active": true,
-      "sort_order": 19,
+      "sort_order": 20,
       "show_in_list": true
     },
     {
@@ -2346,7 +2499,7 @@
       "builtin": false,
       "structural": false,
       "active": true,
-      "sort_order": 20,
+      "sort_order": 21,
       "show_in_list": true
     },
     {
@@ -2370,7 +2523,7 @@
       "builtin": false,
       "structural": false,
       "active": true,
-      "sort_order": 21,
+      "sort_order": 22,
       "show_in_list": true
     },
     {
@@ -2394,7 +2547,7 @@
       "builtin": false,
       "structural": false,
       "active": true,
-      "sort_order": 22,
+      "sort_order": 23,
       "show_in_list": true
     }
   ],

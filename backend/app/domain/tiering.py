@@ -197,7 +197,7 @@ def set_proposal(
 ) -> TierAssessmentOut:
     """OR focal proposes the tier; the server computes it (caller commits)."""
     ensure_transition_role(db, user, t, Perm.PROPOSE_TIER)
-    require_ai_flavour(db, t, "Tiering applies to AI project types only")
+    require_ai_flavour(db, t, "Tiering applies to AI transition types only")
     assessment = scope_domain.get_assessment(db, t.id)
     if assessment is not None and assessment.confirmed_tier is not None:
         raise Conflict("Tier already confirmed – IRM must change it")
@@ -317,7 +317,7 @@ def profile_out(db: Session, t: Transition) -> AIProfileOut:
 
 def save_profile(db: Session, user: User, t: Transition, body: AIProfileIn) -> AIProfileOut:
     ensure_transition_role(db, user, t, Perm.EDIT_AI_PROFILE)
-    require_ai_profile(db, t, "AI profile applies to AI project types only")
+    require_ai_profile(db, t, "AI profile applies to AI transition types only")
     profile = _profile(db, t.id)
     before = audit.snapshot(profile, AI_PROFILE_FIELDS) if profile is not None else None
     if profile is None:

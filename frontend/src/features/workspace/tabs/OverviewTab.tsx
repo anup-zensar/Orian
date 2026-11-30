@@ -37,13 +37,8 @@ import {
 import { fieldState, useIntakeFields, useOptionLabel } from '../../reference/options';
 import { useUsers } from '../../users/api';
 import { useTransition, type TransitionDetail } from '../../transition/api';
-import {
-  useAudit,
-  useGatesOverview,
-  useOverviewConditions,
-  useOverviewExceptions,
-  useOverviewRisks,
-} from '../api';
+import { useAudit, useGatesOverview } from '../api';
+import { NeedsAttentionCard } from './NeedsAttentionCard';
 import { itemCountsParts } from '../itemCounts';
 import type { TabProps } from '../types';
 
@@ -151,75 +146,6 @@ function LensCards({ detail }: { detail: TransitionDetail }) {
         );
       })}
     </div>
-  );
-}
-
-/** One card instead of three lists: counts of what still needs a decision, with a link to manage them. */
-function NeedsAttention({ id }: { id: string }) {
-  const s = useStyles();
-  const optionLabel = useOptionLabel();
-  const conditions = useOverviewConditions(id);
-  const exceptions = useOverviewExceptions(id);
-  const risks = useOverviewRisks(id);
-  const open = (conditions.data ?? []).filter((c) => c.status === 'Open');
-  const pending = (exceptions.data ?? []).filter(
-    (e) => e.status.startsWith('Pending') || e.status === 'Draft',
-  );
-  const riskList = risks.data ?? [];
-  const failed = conditions.error ?? exceptions.error ?? risks.error;
-  const loading = conditions.isPending || exceptions.isPending || risks.isPending;
-  const row = (label: string, count: number, preview?: string) => (
-    <li key={label} className={s.attnRow}>
-      <Badge
-        appearance={count > 0 ? 'filled' : 'outline'}
-        color={count > 0 ? 'warning' : 'informative'}
-        shape="rounded"
-      >
-        {count}
-      </Badge>
-      <div className={s.attnText}>
-        <Body1>{label}</Body1>
-        {preview && <Caption1 className={s.ellipsis}>{preview}</Caption1>}
-      </div>
-    </li>
-  );
-  const topRisk = riskList.find((r) => r.rating === 'High') ?? riskList[0];
-  return (
-    <SectionCard
-      title="Needs attention"
-      actions={
-        <AppLink to={`/transitions/${encodeURIComponent(id)}/conditions`}>
-          Manage in Conditions
-        </AppLink>
-      }
-    >
-      {loading ? (
-        <LoadingState rows={2} />
-      ) : failed ? (
-        <ErrorState error={failed} />
-      ) : (
-        <ul className={s.list}>
-          {row(
-            'Open conditions',
-            open.length,
-            open[0] &&
-              `${open[0].id}${open[0].item_id ? ` (${open[0].item_id})` : ''}: ${open[0].text}`,
-          )}
-          {row(
-            'Pending exceptions',
-            pending.length,
-            pending[0] &&
-              `${pending[0].ref} (${optionLabel('exception_statuses', pending[0].status)}): ${pending[0].text}`,
-          )}
-          {row(
-            'Risks',
-            riskList.length,
-            topRisk &&
-              `${topRisk.id} (${optionLabel('risk_ratings', topRisk.rating)}): ${topRisk.title}`,
-          )}
-        </ul>
-      )}
-    </SectionCard>
   );
 }
 
@@ -433,7 +359,7 @@ export function OverviewTab({ transitionId }: TabProps) {
       )}
       {detail.assessment_launched ? (
         <>
-          <Subtitle2 as="h2">Readiness by lens at {detail.current_gate_short}</Subtitle2>
+          <Subtitle2 as="h2">Readiness % at {detail.current_gate_short}</Subtitle2>
           <LensCards detail={detail} />
           {detail.item_counts && (
             <Body1
@@ -447,10 +373,14 @@ export function OverviewTab({ transitionId }: TabProps) {
           )}
         </>
       ) : (
-        <EmptyState message="Lens readiness appears once the assessment is launched." />
+        <EmptyState message="Readiness % appears once the assessment is launched." />
       )}
       <div className={s.two}>
-        <NeedsAttention id={detail.id} />
+        <NeedsAttentionCard
+          id={detail.id}
+          gate={detail.current_gate}
+          currentShort={detail.current_gate_short}
+        />
         <CustomFieldsCard detail={detail} />
         <RecentActivity id={detail.id} />
         <GateSummary id={detail.id} />

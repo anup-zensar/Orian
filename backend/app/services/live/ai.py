@@ -112,3 +112,23 @@ class LiveAIService:
         choose among catalog tools and ``domain.nl_intake`` re-validates ids, enums and permissions,
         so the model has no way to cause a write (BR-050)."""
         raise NotImplementedError("Live AI is not enabled in the MVP")
+
+    def validate_evidence(
+        self,
+        item_id: str | None,
+        item_title: str | None,
+        item_keywords: str | None,
+        item_description: str | None,
+        evidence_type: str,
+        title: str,
+        file_name: str | None,
+        file_size: int | None,
+        url: str | None,
+        text: str | None,
+    ) -> dict[str, Any]:
+        """Evidence check.
+
+        Real call: Azure OpenAI chat completion over the item, the title and the document text;
+        falls back to the mock on error.
+        """
+        raise NotImplementedError("Live AI is not enabled in the MVP")

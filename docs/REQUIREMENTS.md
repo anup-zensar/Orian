@@ -110,7 +110,7 @@ Unauthorised actions: hide or disable the control in the UI with a tooltip ("Onl
 ## 4. Core concepts (glossary the code must model)
 
 - **Stage gates** — one gate model everywhere (fixes an inconsistency in the prototype). From `reference.json → gates`:
-  `SG0` Initiate & tiering → `SG2` Scope, blueprint & architecture (SG1–SG2) → `SG3` Build & test → `SG4_ATD` **Agreement to Deploy** → `SG5_HYPERCARE` Hypercare → `SG6_ATO` **Agreement to Operate** → `CLOSURE`.
+  `SG0` Initiate → `SG2` Planning (shown as SG0–SG2) → `SG3` Build & test → `SG4_ATD` **Agreement to Deploy** → `SG5_HYPERCARE` Hypercare (shown as SG5 (Hypercare)) → `SG6_ATO` **Agreement to Operate** → `CLOSURE` Project closure (not a stage gate; no sign-off, the PM closes the project code in ServiceNow).
   Gate types: `stage_review` (outcomes Proceed / Proceed with conditions / Hold), `decision` (Approve / Approve with conditions / Return), `closure` (Close / Return).
 - **Current gate** of a transition = the gate it is currently working towards (next review/decision).
 - **Item** = one checklist line a transition must satisfy. Sources: Framework activity (`FW-…`), AI Playbook item (`S0…/S02…/S3…/S45…/S6…/SM…/OC…/TR…/UD…` ids as in seed), portfolio golden-set item (`GCC-01`, `TEL-06`…), common item (`ALL-01`, `ALL-02`).
@@ -220,7 +220,7 @@ Use these entities (SQLAlchemy). Names are guidance; keep fields. All tables get
 **TransitionItem** (one per applicable library item per transition)
 `id, transition_id, playbook_item_id, applicability (Applies|Not applicable|To confirm), na_reason?, excluded_by (tier|project_type|null), status, gap_severity? (Critical|Major|Minor), owner_user_id?, due_gate, design_effectiveness? (–|Yes|No|N/A, Compliance only), note, linked_module? (OCET|SUPPORT_MODEL|null), last_updated_by, last_updated_source (Human|Workflow rule|Orion agent — Orion never sets status, see BR-050)`
 
-**Evidence** `id, transition_id, transition_item_id?, title, type (Document|Link|Email sign-off|Recording|Generated), url, file_path?, submitted_by, status (Submitted|Accepted|Rejected), reviewed_by?, review_note?`
+**Evidence** `id, transition_id, transition_item_id?, title, type (Document|Link|Email sign-off [label Email]|Recording|Image; Generated is system-only), url, file_path?, submitted_by, status (Submitted|Accepted [label Validated]|Rejected), reviewed_by? (empty when Orion validated), review_note? (the Orion reason)`
 
 **Action** `id, transition_id, title, item_ids[], owner_user_id, due_date, status (Open|In progress|Done|Cancelled), priority (High|Medium|Low), origin (Human|Orion proposal accepted by <user>)`
 
@@ -363,8 +363,13 @@ Runs on demand ("Run reminder engine now" button on the Orion drafts page and in
 - Versioning: editing a `Submitted`/`Approved` version is not allowed; "Create new version" copies lines into `vN+1` (`Draft`) and marks the previous one `Superseded` only when vN+1 is submitted.
 - Status flow: `Draft → (Inputs pending) → Submitted → Planner approved → Approved` or `Rejected` (back to Draft for a new version).
 
+### 7.9a Completion rules for checklist items (review 2: A3, A4, A5; `rules/item_rules.py`, `rules/gates.py`)
+- **A3 evidence:** an item marked "Needs evidence to complete" (library flag `requires_evidence`) cannot move to Complete / Compliant / Compliant with conditions without an evidence record that is Validated (status `Accepted`). 409: "Evidence needed: <ITEM-ID> needs validated evidence before it can be marked <status>. Add a file or link on the Evidence tab." Items completed by their module (OCET, support model) and the demo fast-forward are exempt. The same check applies to the single update, to Orion proposals and to every other path that a person's decision changes a status.
+- **A4 dependency:** an item can list prerequisite items of the same transition (`depends_on`, set with `PATCH /items/{id}` by the OR focal or IRM, audited as Human, 422 for unknown id, itself or a circle). While a prerequisite is neither done nor N/A the item cannot be completed (409 "Complete <PREREQ-ID> - <title> first."); the list shows `blocked_by`.
+- **A5 key deliverables:** a library item flagged `key_deliverable` can never be Not applicable (status, applicability, scope "No" and bulk N/A are refused: "<ITEM-ID> is a key deliverable and cannot be marked Not applicable."). A key deliverable that is DUE AT the gate under review and not done is a hard blocker "Key deliverable missing: <title>": the verdict is Not ready and no outcome (Proceed, Proceed with conditions, Approve, Approve with conditions, Close) is allowed; a condition or exception cannot cover it. It is listed with the critical gaps. Items carried from earlier gates keep the normal rules. Seeded key deliverables: FW-001, FW-005, FW-006, FW-007, FW-008, FW-012, FW-014, FW-017, FW-021, FW-035.
+
 ### 7.10 Orion guardrails (BR-050 MUST)
-- The Orion agent **never** changes an item status, applicability, tier, evidence acceptance, condition, approval or gate decision. It produces **proposals** (cards with a button) that a permitted human clicks; the resulting change is logged with `actor_type = Human` and `note = "Accepted Orion proposal <id>"`.
+- The Orion agent **never** changes an item status, applicability, tier, condition, approval or gate decision. **Client decision (review 2): BR-050 is narrowed for evidence only** - the Orion agent validates evidence (checks that it exists and is the right one for the checklist item) and marks it Validated or Rejected with a reason (`actor_type = Orion agent`); nobody validates evidence by hand and the API-only override stays audited as Human. It produces **proposals** (cards with a button) that a permitted human clicks; the resulting change is logged with `actor_type = Human` and `note = "Accepted Orion proposal <id>"`.
 - Enforce in the backend: the Orion service has no write access to those endpoints; proposals are stored and executed only via the normal user endpoints.
 - Every Orion output is labelled **"Orion agent"** with a small "AI" badge; workflow outputs are labelled **"Workflow rule"**. A persistent footer in the Orion panel: *"Orion recommends and drafts. People decide."*
 - Emails/Teams messages in assistive mode are never sent without a human clicking **Send**.
@@ -462,9 +467,9 @@ URL `/transitions/:id/<tab>`. Header: name, flavour chips (type, portfolio, regi
 - Actions table: ID, title, linked items, owner, due, status, priority, origin. Create/edit/close.
 
 **d) Evidence** — FR-033
-- List with filters (item, type, status). Upload file (stored locally by mock `DocumentStore`, returns a fake SharePoint URL `https://sharepoint.example/sites/orion/<transition>/<file>`) or add link / email sign-off text.
-- Review: Accept / Reject with note (OR focal for B/T, IRM for C).
-- Generated artefacts (support model PPT, OCET Excel) appear here automatically with type `Generated`.
+- List with one search box (item words, title, file, link, submitter, type, status) plus type and status filters. Upload file (stored locally by mock `DocumentStore`, returns a fake SharePoint URL `https://sharepoint.example/sites/orion/<transition>/<file>`) or add link / email sign-off text.
+- Validation: right after upload the Orion agent checks the evidence (file not empty, type fits the file, title / file name / link mention the item, e.g. SAD, HLD, PIRA) and sets **Validated** or **Rejected** with the reason. The submitter is notified of a rejection and uses **Submit again**. **Validate with Orion** re-runs a Submitted row. Links are not opened (SharePoint access is an open question); only title and address are checked.
+- Generated artefacts (OCET Excel) appear here automatically with type `Generated`; the support model PPT is stored as a Document.
 
 **e) Gates & decisions** — FR-034
 - One panel per gate. Stage-review gates: checklist summary, carried items, outcome buttons (BR-040).
@@ -848,7 +853,7 @@ After each milestone: run backend tests and the frontend type-check/build, then 
 Assumptions built into the demo (configurable):
 1. The 72 Framework activities apply to every transition; the AI Playbook adds tier-filtered items for Agentic AI and Combined.
 2. Framework items' lens (Business/Technical/Compliance) is a suggested mapping by category.
-3. Gate model: SG0 → SG1–SG2 → SG3 → AtD (SG4) → Hypercare (SG4–SG5) → AtO (SG6) → Closure.
+3. Gate model: SG0 → SG0–SG2 → SG3 → SG4 (AtD) → SG5 (Hypercare) → SG6 (AtO) → Closure.
 4. OCET approval: Planner → Lead SOM OLM. AtD approval: OLM → IRM. AtO: IRM → OLM.
 5. Evidence lives in SharePoint (mocked); Orion stores links.
 6. Eval-metric targets identical across tiers until confirmed.
