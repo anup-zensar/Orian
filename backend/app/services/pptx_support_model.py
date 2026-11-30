@@ -25,6 +25,8 @@ from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
 from pptx.oxml.ns import qn
 from pptx.util import Emu, Inches, Pt
 
+from app.schemas.support_models import TBC
+
 TEMPLATE_NAME = "PTIV ORB (placeholder)"
 
 SLIDE_W = 13.333
@@ -483,11 +485,11 @@ def _slide_contacts(prs: Any, landscape: Mapping[str, Any]) -> None:
     contacts = list(landscape.get("contacts") or [])[:12]
     rows = max(len(contacts), 1) + 1
     shape = slide.shapes.add_table(
-        rows, 4, Inches(0.5), Inches(1.3), Inches(12.3), Inches(0.45 * rows)
+        rows, 5, Inches(0.5), Inches(1.3), Inches(12.3), Inches(0.45 * rows)
     )
     shape.name = "Contacts table"
     table = shape.table
-    for col, width in enumerate((3.0, 3.0, 3.5, 2.8)):
+    for col, width in enumerate((2.6, 2.9, 2.4, 2.4, 2.0)):
         table.columns[col].width = Inches(width)
 
     def fill(cell: Any, text: str, *, header: bool) -> None:
@@ -504,12 +506,12 @@ def _slide_contacts(prs: Any, landscape: Mapping[str, Any]) -> None:
         cell.fill.solid()
         cell.fill.fore_color.rgb = _rgb(t["header_bg"] if header else t["node_fill"])
 
-    for col, head in enumerate(("Party", "Role", "Email", "SLA")):
+    for col, head in enumerate(("Party", "Team type", "Role", "Email", "SLA")):
         fill(table.cell(0, col), head, header=True)
     if not contacts:
-        contacts = [{"party": "No contacts recorded yet", "role": "", "email": "", "sla": ""}]
+        contacts = [{"party": "No contacts recorded yet"}]
     for r, contact in enumerate(contacts, start=1):
-        for col, key in enumerate(("party", "role", "email", "sla")):
+        for col, key in enumerate(("party", "team_type", "role", "email", "sla")):
             fill(table.cell(r, col), str(contact.get(key, "")), header=False)
 
 
@@ -618,7 +620,7 @@ def _slide_third_party(prs: Any, landscape: Mapping[str, Any], title: str, no: i
         ),
         ("3. Partner updates the site and closes the ticket", 14, t["text"], False),
         (
-            f"Contact: {_short(tp.get('contact') or 'To be confirmed with the team', 120)}",
+            f"Contact: {_short(tp.get('contact') or TBC, 120)}",
             14,
             t["text"],
             True,
@@ -657,7 +659,7 @@ def _slide_uam(prs: Any, landscape: Mapping[str, Any]) -> None:
         lines = [
             ("Access requests go to the third party", 16, t["header_bg"], True),
             (
-                f"Contact: {_short(tp.get('contact') or 'To be confirmed with the team', 120)}",
+                f"Contact: {_short(tp.get('contact') or TBC, 120)}",
                 14,
                 t["text"],
                 False,
@@ -665,47 +667,65 @@ def _slide_uam(prs: Any, landscape: Mapping[str, Any]) -> None:
         ]
     else:
         lines = _steps_lines(list(landscape.get("uam_flow") or [])[:10])
-        lines += [
-            (
-                "Request must state: user, action, role, portal, justification, LM approval",
-                12,
-                t["muted"],
-                False,
-            )
-        ]
+        fields = [_short(f, 60) for f in (landscape.get("request_fields") or [])[:8]]
+        if fields:
+            lines += [(f"Request must state: {'; '.join(fields)}", 12, t["muted"], False)]
     _textbox(slide, 0.8, 1.3, 11.5, 5.2, lines, name="Access steps")
 
 
+_TEAM_TYPE_DEFINITIONS = (
+    (
+        "Site systems support (first point of contact)",
+        "first point of contact for sites; logs the issue and routes it",
+    ),
+    ("Shell support team", "Shell internal team that supports a component or process"),
+    ("Supplier support", "external supplier or vendor team under contract"),
+)
+
+
 def _slide_scenarios(prs: Any, landscape: Mapping[str, Any]) -> None:
+    t = theme()
     slide = _base_slide(prs, "Support scenarios and teams", 8)
+    scenarios = list(landscape.get("support_scenarios") or [])
+    order = [name for name, _ in _TEAM_TYPE_DEFINITIONS]
+
+    def rank(r: Mapping[str, Any]) -> int:
+        kind = str(r.get("team_type", ""))
+        return order.index(kind) if kind in order else len(order)
+
     rows = [
         (
+            _clean(r.get("team_type", "")),
             _clean(r.get("scenario", "")),
             _clean(r.get("team", "")),
-            _clean(r.get("contact", "")) or "To be confirmed with the team",
+            _clean(r.get("contact", "")) or TBC,
         )
-        for r in (landscape.get("support_scenarios") or [])[:12]
+        for r in sorted(scenarios, key=rank)[:10]
     ]
     _table(
         slide,
-        ("Scenario", "Team that supports", "Contact"),
+        ("Team type", "Scenario", "Team that supports", "Contact"),
         rows,
         x=0.5,
-        y=1.3,
+        y=1.2,
         w=12.3,
         name="Scenarios",
+        size=10,
     )
+    defs = [("Team types", 12, t["header_bg"], True)]
+    defs += [(f"{name}: {text}", 11, t["text"], False) for name, text in _TEAM_TYPE_DEFINITIONS]
+    _textbox(slide, 0.5, 5.4, 12.3, 1.3, defs, name="Team types")
     _textbox(
         slide,
         0.5,
-        6.4,
+        6.8,
         12.3,
         0.4,
         [
             (
                 "Orion agent draft. Each team must confirm and sign off; contacts are suggestions.",
                 11,
-                theme()["muted"],
+                t["muted"],
                 False,
             )
         ],

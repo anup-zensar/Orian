@@ -496,6 +496,9 @@ def compute_readiness_check(
     ]
 
     options = _decision_options(inputs, transition, gate, user)
+    # A missing key deliverable is also an open blocking item, so it is counted and listed once
+    # (as the item), not a second time as a hard reason (CR-04 re-check: 61, not 63).
+    other_hard = [r for r in result.hard_reasons if not r.startswith(rules.KEY_MISSING_PREFIX)]
 
     # Request approval (decision gates only)
     can_request = False
@@ -509,7 +512,9 @@ def compute_readiness_check(
     elif inputs.chain is not None and inputs.chain.status in ("Pending", "Approved"):
         denied = f"An approval request is already {inputs.chain.status.lower()} for {short}"
     elif result.verdict == rules.VERDICT_NOT_READY:
-        denied = f"Not ready for {short}: {len(result.blocking) + len(result.hard_reasons)} blocker(s) remain"
+        denied = (
+            f"Not ready for {short}: {len(result.blocking) + len(other_hard)} blocker(s) remain"
+        )
     elif not has_perm(user.role, Perm.SEND_DRAFTS):
         denied = DENIAL_REASONS[Perm.SEND_DRAFTS]
     else:
@@ -536,7 +541,7 @@ def compute_readiness_check(
             "blockers": [
                 {"item_id": b.item_id, "title": _blocker_title(b, inputs, ctx)} for b in ordered
             ]
-            + [{"item_id": "", "title": r} for r in result.hard_reasons],
+            + [{"item_id": "", "title": r} for r in other_hard],
             "open_conditions": [{"id": c.id, "item_id": c.item_id} for c in open_conditions],
             "first_action": first,
         }
@@ -556,6 +561,7 @@ def compute_readiness_check(
         ),
         blocking=groups,
         critical_gaps=[ref(b) for b in result.critical_gaps],
+        key_missing=[ref(b) for b in result.key_missing],
         open_conditions=open_conditions,
         carried_items=carried,
         pending_exceptions=pending_exceptions,

@@ -69,6 +69,13 @@ function itemMatches(item: Item, query: string): boolean {
   return words.every((w) => hay.includes(w));
 }
 
+/** 0 when every word hits the id, title or keywords; 1 when only the description matches. */
+function itemRank(item: Item, query: string): number {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const hay = [item.item_id, item.title, item.keywords].join(' ').toLowerCase();
+  return words.every((w) => hay.includes(w)) ? 0 : 1;
+}
+
 /** Checklist item picker (value = playbook item id such as S3-019). Search by words (SAD, PIRA ...). */
 export function ItemSelect(props: {
   label: string;
@@ -81,7 +88,11 @@ export function ItemSelect(props: {
   const [search, setSearch] = useState('');
   const all = props.items ?? [];
   // keep the selected item in the list even when the filter would hide it
-  const shown = all.filter((i) => i.item_id === props.value || itemMatches(i, search));
+  const shown = all
+    .filter((i) => i.item_id === props.value || itemMatches(i, search))
+    .map((i, order) => ({ i, order, rank: itemRank(i, search) }))
+    .sort((a, b) => a.rank - b.rank || a.order - b.order)
+    .map((x) => x.i);
   return (
     <Field label={props.label} required={props.required}>
       <Input

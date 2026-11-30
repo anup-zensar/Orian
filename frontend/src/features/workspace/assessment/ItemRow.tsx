@@ -112,6 +112,7 @@ function ItemRowImpl(p: ItemRowProps) {
   const [open, setOpen] = useState(p.autoOpen);
   const blockedBy = item.blocked_by ?? [];
   const excluded = item.applicability === 'Not applicable';
+  const itemDone = ['Complete', 'Compliant', 'Compliant with conditions'].includes(item.status);
   const base = `/transitions/${encodeURIComponent(p.transitionId)}`;
   const pid = encodeURIComponent(item.item_id);
   const go = (path: string) => navigate(`${base}/${path}`);
@@ -147,11 +148,14 @@ function ItemRowImpl(p: ItemRowProps) {
       title={item.can_edit ? undefined : (item.edit_denied_reason ?? undefined)}
       onChange={(_, d) => d.value !== item.status && p.onStatus(item, d.value)}
     >
-      {item.allowed_statuses.map((st) => (
-        <option key={st} value={st}>
-          {optionLabel(itemStatusList(item.lens), st)}
-        </option>
-      ))}
+      {item.allowed_statuses
+        // Key deliverables can never be Not applicable (the server enforces it too)
+        .filter((st) => !(item.key_deliverable && (st === 'N/A' || st === 'Not applicable')))
+        .map((st) => (
+          <option key={st} value={st}>
+            {optionLabel(itemStatusList(item.lens), st)}
+          </option>
+        ))}
     </Select>
   );
 
@@ -190,7 +194,7 @@ function ItemRowImpl(p: ItemRowProps) {
                 Key deliverable
               </Badge>
             )}
-            {item.requires_evidence && (
+            {item.requires_evidence && !itemDone && !item.linked_module && (
               <Badge size="small" appearance="outline" title="Needs validated evidence to complete">
                 Needs evidence
               </Badge>

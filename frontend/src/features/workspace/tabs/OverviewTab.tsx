@@ -22,7 +22,7 @@ import { ErrorState } from '../../../components/ErrorState';
 import { LensChip } from '../../../components/LensChip';
 import { LoadingState } from '../../../components/LoadingState';
 import { SectionCard } from '../../../components/SectionCard';
-import { plural } from '../../../lib/format';
+import { formatDate, plural } from '../../../lib/format';
 import { lensColors, type ActorType, type Lens } from '../../../theme/tokens';
 import { TOASTER_ID, useApiErrorToast } from '../../../hooks/useApiErrorToast';
 import { DynamicField } from '../../intake/DynamicField';
@@ -240,11 +240,13 @@ function CustomFieldsCard({ detail }: { detail: TransitionDetail }) {
 
   const people = users.data ?? [];
   const valueText = (f: (typeof custom)[number]) =>
-    displayValue(f, stored[f.key], (v) =>
-      f.type === 'user'
-        ? (people.find((u) => u.id === v)?.name ?? v)
-        : optionLabel(f.option_list ?? '', v),
-    );
+    f.type === 'date'
+      ? formatDate(stored[f.key] ? String(stored[f.key]) : null)
+      : displayValue(f, stored[f.key], (v) =>
+          f.type === 'user'
+            ? (people.find((u) => u.id === v)?.name ?? v)
+            : optionLabel(f.option_list ?? '', v),
+        );
   const canEdit = detail.access['edit_transition'] === null && current.length > 0;
   const why = detail.access['edit_transition'];
 

@@ -403,3 +403,28 @@ def test_orion_picks_the_evidence_type_by_what_it_needs(client, headers, db, fre
     assert res.status_code == 200, res.text
     proposals = [m["proposal"] for m in res.json()["messages"] if m["type"] == "proposal"]
     assert proposals and proposals[0]["payload"]["type"] == "Web page"
+
+
+def test_last_cto_category_cannot_be_cleared_or_deactivated(client, headers, fresh_seed):
+    url = f"{API}/admin/option-lists/ocet_categories"
+    items_url = f"{url}/items"
+    items = client.get(items_url, headers=headers("U16")).json()["items"]
+    savers = [i for i in items if i["meta"].get("is_saving")]
+    assert len(savers) == 1
+    body = [
+        {
+            "value": i["value"],
+            "label": i["label"],
+            "description": i.get("description") or "",
+            "meta": i["meta"],
+            "active": i["active"],
+        }
+        for i in items
+    ]
+    for change in ({"meta": {"is_saving": False}}, {"active": False}):
+        edited = [dict(b, **change) if b["value"] == savers[0]["value"] else b for b in body]
+        res = client.put(items_url, json={"items": edited}, headers=headers("U16"))
+        assert res.status_code in (409, 422), res.text
+        assert "cost take-out (CTO) category" in res.text
+    ok = client.put(items_url, json={"items": body}, headers=headers("U16"))
+    assert ok.status_code == 200, ok.text

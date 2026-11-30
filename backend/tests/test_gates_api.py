@@ -41,9 +41,10 @@ def test_flagship_not_ready_for_atd_with_scripted_blockers(client, headers):
     blocking = _blocking_ids(data)
     # S45-014: red-team evidence non-compliant, critical, EX-01 pending
     assert blocking["S45-014"]["reason"] == "Non-compliant (Critical); exception EX-01 pending"
-    # A5: key deliverables due at AtD that are not done (OCET, support model) are listed as critical too
-    assert [i["item_id"] for i in data["critical_gaps"]] == ["S45-014", "FW-008", "FW-035"]
-    keys = {i["item_id"]: i["reason"] for i in data["critical_gaps"]}
+    # critical_gaps is severity-only; A5 key deliverables due at AtD live in key_missing
+    assert [i["item_id"] for i in data["critical_gaps"]] == ["S45-014"]
+    assert [i["item_id"] for i in data["key_missing"]] == ["FW-008", "FW-035"]
+    keys = {i["item_id"]: i["reason"] for i in data["key_missing"]}
     assert keys["FW-008"].startswith("Key deliverable missing: ")
     assert [(e["ref"], e["item_id"]) for e in data["pending_exceptions"]] == [("EX-01", "S45-014")]
     # FW-008 OCET, FW-035 support-model gap, S3-019 (CON-001)
@@ -99,6 +100,11 @@ def test_flagship_decision_options_explain_why_disabled(client, headers):
     assert options["Return"]["enabled"]
     assert data["can_request_approval"] is False
     assert data["request_denied_reason"].startswith("Not ready for SG4 (AtD)")
+    # One count everywhere: missing key deliverables (FW-008, FW-035) are blocking items, not
+    # extra hard reasons on top (CR-04 re-check: 61, not 63).
+    n_blocking = sum(len(g["items"]) for g in data["blocking"])
+    assert f": {n_blocking} blocker(s) remain" in data["request_denied_reason"]
+    assert f"{n_blocking} items block approval" in data["narrative"]
 
 
 def test_readiness_permissions_for_options_and_validation(client, headers):
@@ -177,7 +183,7 @@ def test_stage_review_sg3_hold_proceed_blocked_then_conditions_advance(
     # A5: SG3 key deliverables (test strategy, test results) that are not done block every outcome
     data = _readiness(client, headers, tid)
     assert data["gate"] == "SG3" and data["verdict"] == "Not ready"
-    assert {i["item_id"] for i in data["critical_gaps"]} >= {"FW-017", "FW-021"}
+    assert {i["item_id"] for i in data["key_missing"]} >= {"FW-017", "FW-021"}
     blocked = _review(
         client,
         headers,

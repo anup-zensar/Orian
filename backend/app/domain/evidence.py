@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import mimetypes
 import re
-from html import escape
 from pathlib import PurePosixPath
 from typing import BinaryIO
 
@@ -282,17 +281,12 @@ def _notify_rejected(db: Session, evidence: Evidence, transition: Transition) ->
         return
     link = f"/transitions/{transition.id}/evidence"
     text = f"Orion rejected your evidence {evidence.title} for {transition.name}: {evidence.review_note}"
-    base = get_settings().app_base_url.rstrip("/") + link
+    # in-app only: no email goes out without a human (spec 7.10)
     notify.deliver(
         db,
         user_ids=[evidence.submitted_by],
         text=text,
         link=link,
-        email_subject=f"Evidence rejected: {transition.name}",
-        email_html=(
-            f"<p>{escape(text)}</p>"
-            f'<p>Please submit it again. <a href="{escape(base)}">Open the Evidence tab</a></p>'
-        ),
         related_ids=[transition.id, evidence.id],
     )
 

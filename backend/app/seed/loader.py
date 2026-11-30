@@ -837,7 +837,10 @@ def _flagship_records(
     for evd in src["evidence"]:
         item = items[evd["item_id"]]
         accepted = evd["status"] == "Accepted"
-        url, file_path = _seed_file(tid, evd["file"])
+        if evd.get("file"):
+            url, file_path = _seed_file(tid, evd["file"])
+        else:  # a link to the document (no file stored)
+            url, file_path = f"{SHAREPOINT_BASE}/{tid}/{evd['url']}", None
         # CR-04 (A-119): evidence is validated by the Orion agent, never by a person, so the seeded
         # Validated rows carry an Orion verdict (reviewed_at set, no reviewer) like a live upload.
         rows.append(
@@ -854,7 +857,7 @@ def _flagship_records(
                 reviewed_by=None,
                 reviewed_at=now if accepted else None,
                 review_note=(
-                    f"Matches {evd['item_id']}: the title names the checklist item (sample data)."
+                    f"Matches {evd['item_id']}: the title names the checklist item."
                     if accepted
                     else None
                 ),

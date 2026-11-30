@@ -99,8 +99,12 @@ export function EvidenceTab({ transitionId }: TabProps) {
   const [search, setSearch] = useState('');
   // "Submit again" on a rejected row opens the add dialog with its item and title filled in.
   const [again, setAgain] = useState<Evidence | null>(null);
+  // the item's search keywords (PIRA, SAD ...) also match, like the item picker
+  const keywordsOf = (id: string | null) =>
+    (items.data?.items ?? []).find((i) => i.item_id === id)?.keywords ?? '';
   const rows = (list.data ?? []).filter((ev) =>
     sameWords(ev, search, [
+      keywordsOf(ev.item_id),
       typeLabel('evidence_types', ev.type),
       typeLabel('evidence_statuses', ev.status),
     ]),
@@ -311,6 +315,7 @@ export function EvidenceTab({ transitionId }: TabProps) {
           items={items.data?.items}
           initialItem={again ? (again.item_id ?? undefined) : (params.get('item') ?? undefined)}
           initialTitle={again?.title}
+          title={again ? 'Submit again' : undefined}
         />
       )}
     </div>

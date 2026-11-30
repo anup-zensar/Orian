@@ -120,6 +120,18 @@ def test_filters(client, headers):
     assert ai and all(i["source"] == "AI_PLAYBOOK" for i in ai)
 
 
+def test_status_filter_accepts_a_comma_list(client, headers):
+    """One label 'Not applicable' covers the stored values of every lens ('N/A', 'Not applicable')."""
+    na_bt = _items(client, headers, status="N/A", all_gates=True, applicability="all")["items"]
+    na_c = _items(client, headers, status="Not applicable", all_gates=True, applicability="all")
+    both = _items(
+        client, headers, status="N/A,Not applicable", all_gates=True, applicability="all"
+    )["items"]
+    assert na_bt and na_c["items"]  # the flagship has both kinds
+    assert {i["item_id"] for i in both} == {i["item_id"] for i in na_bt + na_c["items"]}
+    assert all(i["status"] in ("N/A", "Not applicable") for i in both)
+
+
 def test_unknown_gate_422(client, headers):
     res = client.get(f"{API}/transitions/{T}/items", params={"gate": "SG9"}, headers=headers())
     assert res.status_code == 422

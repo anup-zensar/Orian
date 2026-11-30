@@ -17,6 +17,8 @@ RECORDING_EXT = frozenset({".mp3", ".mp4", ".m4a", ".wav", ".mov", ".webm", ".mk
 LINK_NOTE = (
     "Link not opened (SharePoint access is an open question) - checked the title and address only."
 )
+MIN_FILE_BYTES = 100  # A-119: the mock does not read content; the live AI does
+TOO_SMALL_REASON = "The file is too small to be a real document - attach the actual file."
 NO_ITEM_REASON = "Not linked to a checklist item - nothing to check against"
 _STOP = frozenset(
     {
@@ -35,7 +37,8 @@ _GENERIC = frozenset(
         "test", "tests", "testing", "sign", "off", "signoff", "model", "models", "support",
         "design", "data", "system", "plan", "result", "approval", "approve", "management",
         "assessment", "analysis", "check", "list", "template", "readiness", "operation",
-        "operations", "team", "meeting", "email", "mail", "record", "recording",
+        "operations", "team", "meeting", "email", "mail", "record", "recording", "overview",
+        "solution", "notes", "note", "summary", "approach", "document", "report", "results",
     }
 )  # fmt: skip
 _WORD_RE = re.compile(r"[A-Za-z][A-Za-z&]*[A-Za-z]|[A-Za-z]")
@@ -106,6 +109,8 @@ def validate_evidence(
     note = f" {LINK_NOTE}" if is_link else ""
     if file_name and file_size is not None and file_size <= 0:
         return {"verdict": "invalid", "reason": f"The file {file_name} is empty. Attach the file."}
+    if file_name and file_size is not None and file_size < MIN_FILE_BYTES:
+        return {"verdict": "invalid", "reason": TOO_SMALL_REASON}
     ext = _extension(file_name)
     if file_name and evidence_type == "Image" and ext not in IMAGE_EXT:
         return {

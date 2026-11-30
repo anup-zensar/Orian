@@ -12,7 +12,7 @@ import {
   YAxis,
 } from 'recharts';
 import type { OcetOut } from './api';
-import { fmtFull, fmtK } from './format';
+import { fmtFull, fmtK, roundedByYear } from './format';
 
 const useStyles = makeStyles({
   grid: {
@@ -54,16 +54,30 @@ const yTick = (v: number) => fmtK(v);
 /** Category x year table plus stacked bar (by category) and line (total) charts (spec 8.10). */
 export function SummaryCharts({ data }: { data: OcetOut }) {
   const s = useStyles();
-  const { years, category_totals: cats, grand_total_by_year: grand } = data;
+  const { years } = data;
+  // Round each line once, then add (so the table agrees with the lines grid). Categories with
+  // nothing to show (total 0, e.g. the base amount is still missing) are left out.
+  const cats = data.category_totals
+    .map((c) => {
+      const amounts = roundedByYear(
+        data.lines,
+        years,
+        (l) => !l.is_saving && l.category === c.category,
+      );
+      return { category: c.category, amounts, total: amounts.reduce((x, y) => x + y, 0) };
+    })
+    .filter((c) => c.total !== 0);
+  const grand = years.map((_, i) => cats.reduce((acc, c) => acc + c.amounts[i], 0));
+  const grandTotal = grand.reduce((x, y) => x + y, 0);
   const byYear = years.map((y, i) => {
     const row: Record<string, number> = { year: y };
-    for (const c of cats) row[c.category] = c.amounts[i]?.amount ?? 0;
+    for (const c of cats) row[c.category] = c.amounts[i] ?? 0;
     return row;
   });
-  const totals = grand.map((g) => ({ year: g.year, total: g.amount }));
+  const totals = years.map((y, i) => ({ year: y, total: grand[i] }));
   const summary = totals.map((t) => `${t.year}: ${fmtK(t.total)}`).join('; ');
 
-  if (cats.length === 0) return <Caption1>Add lines to see the summary.</Caption1>;
+  if (data.category_totals.length === 0) return <Caption1>Add lines to see the summary.</Caption1>;
 
   return (
     <>
@@ -87,9 +101,9 @@ export function SummaryCharts({ data }: { data: OcetOut }) {
             {cats.map((c) => (
               <tr key={c.category}>
                 <td className={mergeClasses(s.cell, s.first)}>{c.category}</td>
-                {c.amounts.map((a) => (
-                  <td key={a.year} className={s.cell}>
-                    {fmtFull(a.amount)}
+                {c.amounts.map((a, i) => (
+                  <td key={years[i]} className={s.cell}>
+                    {fmtFull(a)}
                   </td>
                 ))}
                 <td className={s.cell}>
@@ -99,12 +113,12 @@ export function SummaryCharts({ data }: { data: OcetOut }) {
             ))}
             <tr className={s.foot}>
               <td className={mergeClasses(s.cell, s.first)}>Total</td>
-              {grand.map((g) => (
-                <td key={g.year} className={s.cell}>
-                  {fmtFull(g.amount)}
+              {grand.map((g, i) => (
+                <td key={years[i]} className={s.cell}>
+                  {fmtFull(g)}
                 </td>
               ))}
-              <td className={s.cell}>{fmtFull(data.total)}</td>
+              <td className={s.cell}>{fmtFull(grandTotal)}</td>
             </tr>
           </tbody>
         </table>

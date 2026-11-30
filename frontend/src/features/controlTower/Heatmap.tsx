@@ -1,5 +1,6 @@
 // Heatmap: portfolio (rows) x gate (columns); cell = count, coloured by worst RAG (spec 8.2).
 import { Caption1, makeStyles, mergeClasses, tokens } from '@fluentui/react-components';
+import { Diamond12Filled } from '@fluentui/react-icons';
 import type { Heatmap as HeatmapData } from '../../api/types';
 import { plural, toRag } from '../../lib/format';
 import { ragColors } from '../../theme/tokens';
@@ -16,6 +17,14 @@ const useStyles = makeStyles({
     overflowWrap: 'anywhere',
   },
   decision: { borderTop: `3px solid ${tokens.colorBrandForeground1}` },
+  decisionTag: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: '2px',
+    color: tokens.colorBrandForeground1,
+    fontWeight: tokens.fontWeightRegular,
+  },
   legend: {
     display: 'flex',
     flexWrap: 'wrap',
@@ -81,6 +90,12 @@ export function Heatmap({ data, selectedPortfolio, selectedGate, onSelect }: Pro
                   title={g.type === 'decision' ? `${g.short} (decision gate)` : undefined}
                 >
                   {g.short}
+                  {g.type === 'decision' && (
+                    <span className={s.decisionTag}>
+                      <Diamond12Filled aria-hidden />
+                      <Caption1>Decision</Caption1>
+                    </span>
+                  )}
                 </th>
               ))}
             </tr>

@@ -3,7 +3,7 @@
 // register (CR-03) sits on this page: a heatmap cell filters it in place; a KPI tile opens /transitions
 // with the same URL filters. Old deep links (/control-tower?portfolio=X) still show the filtered tower.
 import { useState } from 'react';
-import { Button, Tag, makeStyles, tokens } from '@fluentui/react-components';
+import { Button, Caption1, Tag, makeStyles, tokens } from '@fluentui/react-components';
 import { ArrowRight16Regular } from '@fluentui/react-icons';
 import { useNavigate } from 'react-router';
 import { EmptyState } from '../../components/EmptyState';
@@ -66,8 +66,10 @@ export function ControlTowerPage() {
   // a selected cell is dropped when the filters change (it may no longer exist)
   const filterKey = JSON.stringify(filters);
   const [cellKey, setCellKey] = useState(filterKey);
+  const [cellCleared, setCellCleared] = useState(false);
   if (cellKey !== filterKey) {
     setCellKey(filterKey);
+    if (cell) setCellCleared(true);
     setCell(null);
   }
   const registerRows = (d?.transitions ?? []).filter(
@@ -122,6 +124,7 @@ export function ControlTowerPage() {
                 selectedGate={cell?.gate}
                 onSelect={(portfolio, gate) => {
                   setCell({ portfolio, gate });
+                  setCellCleared(false);
                   document
                     .getElementById('transition-register')
                     ?.scrollIntoView?.({ behavior: 'smooth' });
@@ -149,10 +152,19 @@ export function ControlTowerPage() {
                 )
               }
             >
+              {cellCleared && !cell && (
+                <Caption1 role="status">
+                  The heatmap cell selection was cleared because the filters changed.
+                </Caption1>
+              )}
               {registerRows.length > 0 ? (
                 <TransitionRegisterTable rows={registerRows} />
               ) : (
-                <EmptyState message="No transitions in this cell" />
+                <EmptyState
+                  message={
+                    cell ? 'No transitions in this cell' : 'No transitions match these filters'
+                  }
+                />
               )}
             </SectionCard>
           </div>

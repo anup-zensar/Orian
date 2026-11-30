@@ -68,11 +68,11 @@ export function NeedsAttentionCard({
   );
   const riskList = risks.data ?? [];
   const critical = readiness.data?.critical_gaps ?? [];
-  const isKeyGap = (c: { reason?: string }) =>
-    (c.reason ?? '').startsWith('Key deliverable missing');
-  // Key deliverables the backend lists in critical_gaps are labelled as such; others are real critical gaps.
-  const criticalIds = new Set(critical.filter((c) => !isKeyGap(c)).map((c) => c.item_id));
-  const criticalKeyIds = new Set(critical.filter(isKeyGap).map((c) => c.item_id));
+  const keyMissing = (readiness.data?.key_missing ?? []).filter(
+    (k) => !critical.some((c) => c.item_id === k.item_id),
+  );
+  const criticalIds = new Set(critical.map((c) => c.item_id));
+  const criticalKeyIds = new Set(keyMissing.map((k) => k.item_id));
   const blocking = (readiness.data?.blocking ?? []).flatMap((g) => g.items);
   const blockingIds = new Set(blocking.map((b) => b.item_id));
   // key_deliverable arrives with the items list (contract C1); tolerate it being absent.
@@ -85,7 +85,12 @@ export function NeedsAttentionCard({
       !criticalKeyIds.has(i.item_id),
   );
   const attentionCount =
-    critical.length + keyOpen.length + open.length + pending.length + riskList.length;
+    critical.length +
+    keyMissing.length +
+    keyOpen.length +
+    open.length +
+    pending.length +
+    riskList.length;
   const shownIds = new Set([...criticalIds, ...criticalKeyIds, ...keyOpen.map((k) => k.item_id)]);
   const next = blocking.filter((b) => !shownIds.has(b.item_id));
   const sorted = LENS_ORDER.flatMap((lens) => next.filter((n) => n.lens === lens));
@@ -124,8 +129,16 @@ export function NeedsAttentionCard({
                 attn(
                   `c-${c.item_id}`,
                   `${base}/assessment?item=${encodeURIComponent(c.item_id)}`,
-                  isKeyGap(c) ? 'Key deliverable' : 'Critical gap',
+                  'Critical gap',
                   `${c.item_id} ${c.title}`,
+                ),
+              )}
+              {keyMissing.map((k) =>
+                attn(
+                  `km-${k.item_id}`,
+                  `${base}/assessment?item=${encodeURIComponent(k.item_id)}`,
+                  'Key deliverable',
+                  `${k.item_id} ${k.title}`,
                 ),
               )}
               {keyOpen.map((k) =>

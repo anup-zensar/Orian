@@ -11,9 +11,12 @@ import {
   Input,
   Select,
   Textarea,
+  Toast,
+  ToastTitle,
+  useToastController,
 } from '@fluentui/react-components';
 import { FormFull, FormGrid } from '../../components/layout/FormGrid';
-import { useApiErrorToast } from '../../hooks/useApiErrorToast';
+import { TOASTER_ID, useApiErrorToast } from '../../hooks/useApiErrorToast';
 import { useOptions } from '../reference/options';
 import { useAddEvidence, type Item } from './api';
 import { ItemSelect } from './common';
@@ -27,9 +30,11 @@ export function AddEvidenceDialog(props: {
   items: Item[] | undefined;
   initialItem?: string;
   initialTitle?: string;
+  title?: string;
 }) {
   const add = useAddEvidence(props.transitionId);
   const showError = useApiErrorToast();
+  const { dispatchToast } = useToastController(TOASTER_ID);
   const [title, setTitle] = useState(props.initialTitle ?? '');
   // Types a person can add; system types are created by the system only.
   const types = useOptions('evidence_types').filter((o) => !o.meta.system);
@@ -59,7 +64,18 @@ export function AddEvidenceDialog(props: {
     else if (isEmail) fd.set('text', text.trim());
     else if (file) fd.set('file', file);
     add.mutate(fd, {
-      onSuccess: () => {
+      onSuccess: (ev) => {
+        const rejected = ev.status === 'Rejected';
+        dispatchToast(
+          <Toast>
+            <ToastTitle>
+              {rejected
+                ? `Orion rejected the evidence: ${ev.review_note ?? 'it did not match the item'}`
+                : `Orion validated ${ev.title}`}
+            </ToastTitle>
+          </Toast>,
+          { intent: rejected ? 'warning' : 'success', timeout: 6000 },
+        );
         setTitle('');
         setUrl('');
         setText('');
@@ -74,7 +90,7 @@ export function AddEvidenceDialog(props: {
     <ReturnFocusDialog open={props.open} onOpenChange={(_, d) => !d.open && props.onClose()}>
       <DialogSurface style={{ maxWidth: 640, width: '95vw' }}>
         <DialogBody>
-          <DialogTitle>Add evidence</DialogTitle>
+          <DialogTitle>{props.title ?? 'Add evidence'}</DialogTitle>
           <DialogContent>
             <FormGrid minColWidth={220}>
               <FormFull>
@@ -148,7 +164,7 @@ export function AddEvidenceDialog(props: {
               Cancel
             </Button>
             <Button appearance="primary" disabled={!valid || add.isPending} onClick={submit}>
-              {add.isPending ? 'Adding…' : 'Add evidence'}
+              {add.isPending ? 'Adding…' : (props.title ?? 'Add evidence')}
             </Button>
           </DialogActions>
         </DialogBody>

@@ -9,7 +9,7 @@ import {
 import { DataTable } from '../../components/DataTable';
 import { KpiTile } from '../../components/KpiTile';
 import type { OcetOut } from './api';
-import { fmtFull, fmtPct, fmtSigned } from './format';
+import { fmtFull, fmtPct, fmtSigned, roundedByYear } from './format';
 
 const useStyles = makeStyles({
   root: { display: 'flex', flexDirection: 'column', gap: tokens.spacingVerticalM },
@@ -79,26 +79,22 @@ export function StatusChip({ status }: { status: string }) {
 function SummaryTable({ data }: { data: OcetOut }) {
   const s = useStyles();
   const years = data.years;
-  const at = (rows: { year: number; amount: number }[] | undefined, y: number) =>
-    rows?.find((r) => r.year === y)?.amount ?? 0;
-  const rows: {
-    label: string;
-    by: typeof data.grand_total_by_year;
-    total: number;
-    strong?: boolean;
-  }[] = [
-    { label: 'Total cost', by: data.grand_total_by_year, total: data.total },
-    ...(data.our_cost_label
-      ? [
-          {
-            label: `of which ${data.our_cost_label}`,
-            by: data.our_cost_by_year ?? [],
-            total: data.our_cost_total ?? 0,
-          },
-        ]
-      : []),
-    { label: 'Cost take-out (CTO)', by: data.cto_by_year ?? [], total: data.cto_total ?? 0 },
-    { label: 'Net cost', by: data.net_by_year ?? [], total: data.net_total ?? 0, strong: true },
+  const cost = roundedByYear(data.lines, years, (l) => !l.is_saving);
+  const cto = roundedByYear(data.lines, years, (l) => l.is_saving);
+  // The owners flagged "our cost" by the Admin (meta is_ours), the same rule as our_cost_by_year.
+  const ourOwners = new Set(data.our_owners ?? []);
+  const ours = roundedByYear(
+    data.lines,
+    years,
+    (l) => !l.is_saving && ourOwners.has(l.support_cost_owner),
+  );
+  const net = years.map((_, i) => cost[i] - cto[i]);
+  const sum = (v: number[]) => v.reduce((a, b) => a + b, 0);
+  const rows: { label: string; by: number[]; strong?: boolean }[] = [
+    { label: 'Total cost', by: cost },
+    ...(data.our_cost_label ? [{ label: `of which ${data.our_cost_label}`, by: ours }] : []),
+    { label: 'Cost take-out (CTO)', by: cto },
+    { label: 'Net cost', by: net, strong: true },
   ];
   return (
     <DataTable label={`Cost per year (${data.estimate.currency})`}>
@@ -118,13 +114,13 @@ function SummaryTable({ data }: { data: OcetOut }) {
           {rows.map((r) => (
             <tr key={r.label} className={r.strong ? s.strongRow : undefined}>
               <td className={s.std}>{r.label}</td>
-              {years.map((y) => (
+              {years.map((y, i) => (
                 <td key={y} className={mergeClasses(s.std, s.snum)}>
-                  {fmtFull(at(r.by, y))}
+                  {fmtFull(r.by[i])}
                 </td>
               ))}
               <td className={mergeClasses(s.std, s.snum)}>
-                <strong>{fmtFull(r.total)}</strong>
+                <strong>{fmtFull(sum(r.by))}</strong>
               </td>
             </tr>
           ))}
@@ -217,7 +213,11 @@ export function OcetHeader(props: { data: OcetOut; onPickVersion: (versionId: nu
                 ? 'warning'
                 : 'success'
           }
-          caption={va.previous_version === null ? 'First version' : fmtPct(va.total_pct)}
+          caption={
+            va.previous_version === null
+              ? 'First version'
+              : `${fmtPct(va.total_pct)} | CTO ${fmtSigned(va.cto_abs ?? 0)} | net ${fmtSigned(va.net_abs ?? 0)}`
+          }
         />
       </div>
     </div>

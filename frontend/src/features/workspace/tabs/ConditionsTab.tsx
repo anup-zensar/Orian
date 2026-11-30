@@ -65,6 +65,8 @@ function Head({
 }
 
 /** Conditions, exceptions & risks tab (FR-035, spec 8.7 g). */
+const DEPENDENCY_DENIED = 'Only the OR focal or IRM can set item dependencies';
+
 export function ConditionsTab({ transitionId }: TabProps) {
   const optionLabel = useOptionLabel();
   const s = useRecordStyles();
@@ -169,7 +171,10 @@ export function ConditionsTab({ transitionId }: TabProps) {
       <SectionCard
         title="Item dependencies"
         actions={
-          <GuardedButton reason={manageCond.reason} onClick={() => setDepOpen(true)}>
+          <GuardedButton
+            reason={manageCond.reason && DEPENDENCY_DENIED}
+            onClick={() => setDepOpen(true)}
+          >
             Add dependency
           </GuardedButton>
         }
@@ -206,7 +211,7 @@ export function ConditionsTab({ transitionId }: TabProps) {
                       <TableCell className={s.stickyEnd}>
                         <GuardedButton
                           size="small"
-                          reason={manageCond.reason}
+                          reason={manageCond.reason && DEPENDENCY_DENIED}
                           disabled={patchDeps.isPending}
                           onClick={() =>
                             patchDeps.mutate(

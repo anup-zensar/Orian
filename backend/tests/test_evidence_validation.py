@@ -72,7 +72,7 @@ def test_link_adds_the_not_opened_note():
 
 def _upload(client, headers, user="U10", filename="pen test.pdf", **form):
     data = {"title": "Stress test report", "type": "Document", "item_id": ITEM, **form}
-    files = {"file": (filename, b"%PDF-1.4 x", "application/pdf")}
+    files = {"file": (filename, b"%PDF-1.4 x" + b" " * 120, "application/pdf")}
     return client.post(
         f"{API}/transitions/{T}/evidence", data=data, files=files, headers=headers(user)
     )
@@ -87,6 +87,9 @@ def test_rejection_notifies_the_submitter_and_can_be_resubmitted(client, headers
     db.expire_all()
     notes = db.scalars(select(Notification).where(Notification.user_id == "U10")).all()
     assert any("Holiday photos" in n.text and n.link == f"/transitions/{T}/evidence" for n in notes)
+    from app.models import OutboxMessage
+
+    assert not db.scalars(select(OutboxMessage).where(OutboxMessage.channel == "Email")).all()
     again = _upload(client, headers)
     assert again.json()["status"] == "Accepted"
 
@@ -175,3 +178,46 @@ def test_seeded_flagship_evidence_titles_validate_against_their_items():
         == "valid"
     )
     assert _item_check("FW-012", "x", "IAQ.pdf", "IAQ assessment (BIA, LRA)") == "valid"
+
+
+FW005 = {
+    "item_id": "FW-005",
+    "item_title": "Solution Architecture Document (SAD)",
+    "item_keywords": "SAD, HLD, solution architecture",
+}
+
+
+def test_file_under_100_bytes_is_too_small():
+    out = _check(file_size=99)
+    assert out["verdict"] == "invalid"
+    assert out["reason"] == "The file is too small to be a real document - attach the actual file."
+    assert _check(file_size=100)["verdict"] == "valid"
+
+
+def test_generic_title_words_do_not_validate_alone():
+    out = _check(**FW005, title="Holiday overview", file_name="Holiday overview.txt")
+    assert out["verdict"] == "invalid"
+    out = _check(**FW005, title="Meeting notes about the solution", file_name="m.txt")
+    assert out["verdict"] == "invalid"
+
+
+def test_seeded_testing_keywords_validate():
+    import json
+    from pathlib import Path
+
+    fw = {
+        a["id"]: a
+        for a in json.loads(
+            (Path(__file__).parents[2] / "seed" / "framework_activities.json").read_text("utf8")
+        )
+    }
+    for item_id, name in [("FW-017", "Testing approach.docx"), ("FW-021", "SIT report.pdf")]:
+        a = fw[item_id]
+        out = _check(
+            item_id=item_id,
+            item_title=a["activity"],
+            item_keywords=a["keywords"],
+            title=name,
+            file_name=name,
+        )
+        assert out["verdict"] == "valid", (item_id, out)

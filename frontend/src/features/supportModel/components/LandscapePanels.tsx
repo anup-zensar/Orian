@@ -20,6 +20,7 @@ import {
 } from '@fluentui/react-components';
 import { AddRegular, DeleteRegular, MailRegular } from '@fluentui/react-icons';
 import { Panel } from './Panel';
+import { TeamTypeSelect } from './SupportFlowPanels';
 import type { Contact, Landscape, Source } from '../api';
 
 const useStyles = makeStyles({
@@ -169,7 +170,12 @@ export function LandscapePanels(props: {
             <Button
               icon={<AddRegular />}
               onClick={() =>
-                onPatch({ contacts: [...l.contacts, { party: '', role: '', email: '', sla: '' }] })
+                onPatch({
+                  contacts: [
+                    ...l.contacts,
+                    { party: '', team_type: '', role: '', email: '', sla: '' },
+                  ],
+                })
               }
             >
               Add contact
@@ -185,6 +191,7 @@ export function LandscapePanels(props: {
               <TableHeader>
                 <TableRow>
                   <TableHeaderCell>Party</TableHeaderCell>
+                  <TableHeaderCell>Team type</TableHeaderCell>
                   <TableHeaderCell>Role</TableHeaderCell>
                   <TableHeaderCell>Email</TableHeaderCell>
                   <TableHeaderCell>SLA</TableHeaderCell>
@@ -194,16 +201,25 @@ export function LandscapePanels(props: {
               <TableBody>
                 {l.contacts.map((c, i) => (
                   <TableRow key={i}>
-                    {(['party', 'role', 'email', 'sla'] as const).map((k) => (
+                    {(['party', 'team_type', 'role', 'email', 'sla'] as const).map((k) => (
                       <TableCell key={k}>
-                        <Input
-                          size="small"
-                          aria-label={`${k} of contact ${i + 1}`}
-                          value={c[k]}
-                          disabled={!editable}
-                          contentBefore={k === 'email' ? <MailRegular /> : undefined}
-                          onChange={(_, d) => setContact(i, { [k]: d.value })}
-                        />
+                        {k === 'team_type' ? (
+                          <TeamTypeSelect
+                            label={`team type of contact ${i + 1}`}
+                            value={c.team_type ?? ''}
+                            disabled={!editable}
+                            onChange={(v) => setContact(i, { team_type: v })}
+                          />
+                        ) : (
+                          <Input
+                            size="small"
+                            aria-label={`${k} of contact ${i + 1}`}
+                            value={c[k] ?? ''}
+                            disabled={!editable}
+                            contentBefore={k === 'email' ? <MailRegular /> : undefined}
+                            onChange={(_, d) => setContact(i, { [k]: d.value })}
+                          />
+                        )}
                       </TableCell>
                     ))}
                     {editable && (

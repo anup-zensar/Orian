@@ -12,6 +12,7 @@ import { ChevronDown20Regular, ChevronUp20Regular, Search20Regular } from '@flue
 import { FormGrid } from '../../../components/layout/FormGrid';
 import { cardRadius } from '../../../theme/orionTheme';
 import { useReference } from '../../reference/api';
+import { itemStatusList, useOptionLabel } from '../../reference/options';
 import { useUsers } from '../../users/api';
 import type { AssessmentFilterValues } from './useAssessmentFilters';
 
@@ -52,6 +53,7 @@ export function AssessmentFilters(props: {
   const { values, update } = props;
   const ref = useReference();
   const users = useUsers();
+  const optionLabel = useOptionLabel();
   // draft is the text being typed; null = show the URL value (so back/clear stay in sync)
   const hasMore = !!(values.source || values.owner || values.excluded);
   const [moreToggled, setMoreToggled] = useState(false);
@@ -74,7 +76,22 @@ export function AssessmentFilters(props: {
   const checklists = (ref.data?.checklists ?? []).filter(
     (c) => c.active !== false && (props.hasAiPlaybook || !c.tier_filtered),
   );
-  const statuses = Array.from(new Set(Object.values(ref.data?.item_statuses ?? {}).flat()));
+  // Status options show labels (Completed, Not applicable ...), one per label; the option value is
+  // the comma list of every stored value with that label (e.g. "N/A,Not applicable"), which the
+  // items API matches as "any of".
+  const statusByLabel = new Map<string, string[]>();
+  for (const [lens, list] of Object.entries(ref.data?.item_statuses ?? {})) {
+    for (const st of list) {
+      const label = optionLabel(itemStatusList(lens), st);
+      const values = statusByLabel.get(label) ?? [];
+      if (!values.includes(st)) values.push(st);
+      statusByLabel.set(label, values);
+    }
+  }
+  const statuses = Array.from(statusByLabel, ([label, values]) => ({
+    label,
+    value: values.join(','),
+  }));
 
   const gate = (
     <Field label="Gate">
@@ -119,8 +136,8 @@ export function AssessmentFilters(props: {
           >
             <option value="">All</option>
             {statuses.map((st) => (
-              <option key={st} value={st}>
-                {st}
+              <option key={st.label} value={st.value}>
+                {st.label}
               </option>
             ))}
           </Select>

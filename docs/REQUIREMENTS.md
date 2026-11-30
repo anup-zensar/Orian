@@ -69,7 +69,7 @@ Real SSO (Entra ID), real Microsoft Graph / ServiceNow / Confluence / SharePoint
 ### 3.1 Roles (from `seed/reference.json → roles`)
 | Code | Who | Main jobs in Orion |
 |---|---|---|
-| `OR_FOCAL` | S&T Operate Readiness focal | Owns transitions; confirms scope/applicability; reviews Orion drafts; records stage reviews and gate decisions; accepts evidence (Business/Technical) |
+| `OR_FOCAL` | S&T Operate Readiness focal | Owns transitions; confirms scope/applicability; reviews Orion drafts; records stage reviews and gate decisions (evidence is validated by the Orion agent, not by hand) |
 | `PM` | Project manager | Updates item status, uploads evidence, supplies OCET inputs |
 | `ARCHITECT` | Solution architect | Technical items, architecture docs, support model inputs and review, OCET technical inputs |
 | `OLM` | SOM Ops lead (OLM) | Business lens sign-off; approves AtD/AtO; final OCET approval; agrees support model |
@@ -93,12 +93,13 @@ Real SSO (Entra ID), real Microsoft Graph / ServiceNow / Confluence / SharePoint
 | Update Business/Technical item status | ✓ | ✓ | ✓ | ✓ | – | – | – | – |
 | Update Compliance item status + DE | – | – | – | – | – | ✓ | – | – |
 | Upload/link evidence | ✓ | ✓ | ✓ | ✓ | – | ✓ | – | – |
-| Accept/reject evidence | ✓ (B/T) | – | – | – | – | ✓ (C) | – | – |
+| Validate/reject evidence | Orion agent (automatic on upload; nobody validates by hand). The API-only manual review endpoint is an audited override: ✓ (B/T) for OR focal, ✓ (C) for IRM | | | | | | | |
 | Create/close actions | ✓ | ✓ | ✓ | ✓ | – | ✓ | – | – |
 | Record stage review (SG0/SG2/SG3/Hypercare) | ✓ | – | – | – | – | – | – | – |
 | Approve in an approval chain | only if the step's role matches the user | | | | | | | |
 | Record gate decision (AtD/AtO/Closure) | ✓ (after chain approved) | – | – | – | – | – | – | – |
 | Edit OCET lines | ✓ | ✓ | ✓ | – | – | – | – | – |
+| Set item dependencies (`depends_on`) | ✓ | – | – | – | – | ✓ | – | – |
 | Generate / edit support model | ✓ | – | ✓ | – | – | – | – | – |
 | Send Orion drafts (assistive mode) | ✓ | – | – | – | – | – | – | – |
 | Admin configuration, demo controls | – | – | – | – | – | – | – | ✓ |
@@ -244,7 +245,7 @@ Use these entities (SQLAlchemy). Names are guidance; keep fields. All tables get
 
 **OcetEstimate** `id, transition_id, currency, start_year, horizon_years, current_version`
 **OcetVersion** `id, estimate_id, version, status (Draft|Inputs pending|Submitted|Planner approved|Approved|Rejected|Superseded), note, created_by, submitted_at?, approval_request_id?`
-**OcetLine** `id, version_id, category, description, vendor, pricing_basis, base_amount?, growth_pct, year_overrides {year: pct}, override_reason?, input_owner_role, input_owner_user_id?, input_status (Provided|Requested|Missing)`
+**OcetLine** `id, version_id, application, support_cost_owner, category, description, vendor, pricing_basis, base_amount?, growth_pct, year_overrides {year: pct}, override_reason?, input_owner_role, input_owner_user_id?, input_status (Provided|Requested|Missing)`
 
 **SupportModel** `id, transition_id, version, status (Draft|In review|Agreed), inputs {confluence_url?, files[]}, landscape (json – schema in §8.8), generated_pptx_path?, approval_request_id?`
 
@@ -357,7 +358,10 @@ Runs on demand ("Run reminder engine now" button on the Orion drafts page and in
 - Years = `start_year … start_year + horizon_years − 1` (default 5 years).
 - For each line: `amount[start_year] = base_amount`; for later years `amount[y] = amount[y−1] × (1 + g_y/100)` where `g_y = year_overrides[y]` if present else `growth_pct` (compounding).
 - Lines with missing `base_amount` contribute 0 and mark the version "Inputs pending".
-- Outputs: per-line yearly amounts, totals by category × year, grand total by year, 5-year total, and **variance vs previous version** (per line and per category).
+- **Savings (CTO):** a category whose admin option has the meta flag `is_saving` (default: **Cost Take Out**) is entered as a positive amount but is a saving. Savings are subtracted **only in the net**: `net = cost − CTO`; totals by category and the cost total stay gross.
+- Outputs: per-line yearly amounts, totals by category × year, per-year **total cost**, **of which Mobility SOM** (lines whose cost owner has the meta flag `is_ours`), **CTO** and **net**, 5-year totals, and **variance vs previous version** (per line, per category, and CTO / net).
+- **Submit needs a CTO line:** a version cannot be submitted without at least one saving line with an amount above 0 (the operate team does not approve a project without a CTO). An admin cannot clear or deactivate the last `is_saving` category.
+- Display rounding: each line-year is rounded to a whole currency unit once and the rounded values are summed (categories, totals, CTO, net); stored and API values keep full precision.
 - Worked example that must pass a unit test: base 100,000 at 10% → 100,000 · 110,000 · 121,000 · 133,100 · 146,410.
 - Rounding: keep full precision in calculations; display in thousands with one decimal ("146.4k") and full numbers in the table/export.
 - Versioning: editing a `Submitted`/`Approved` version is not allowed; "Create new version" copies lines into `vN+1` (`Draft`) and marks the previous one `Superseded` only when vN+1 is submitted.
@@ -468,8 +472,8 @@ URL `/transitions/:id/<tab>`. Header: name, flavour chips (type, portfolio, regi
 
 **d) Evidence** — FR-033
 - List with one search box (item words, title, file, link, submitter, type, status) plus type and status filters. Upload file (stored locally by mock `DocumentStore`, returns a fake SharePoint URL `https://sharepoint.example/sites/orion/<transition>/<file>`) or add link / email sign-off text.
-- Validation: right after upload the Orion agent checks the evidence (file not empty, type fits the file, title / file name / link mention the item, e.g. SAD, HLD, PIRA) and sets **Validated** or **Rejected** with the reason. The submitter is notified of a rejection and uses **Submit again**. **Validate with Orion** re-runs a Submitted row. Links are not opened (SharePoint access is an open question); only title and address are checked.
-- Generated artefacts (OCET Excel) appear here automatically with type `Generated`; the support model PPT is stored as a Document.
+- Validation: right after upload the Orion agent checks the evidence (file at least 100 bytes, type fits the file, title / file name / link mention the item, e.g. SAD, HLD, PIRA) and sets **Validated** or **Rejected** with the reason. In the demo (mock) the file content is not read; the live AI behind the same interface reads the content (e.g. that an architecture diagram really is one). The submitter is notified of a rejection and uses **Submit again**. **Validate with Orion** re-runs a Submitted row. Links are not opened (SharePoint access is an open question); only title and address are checked.
+- Generated artefacts (OCET Excel) appear here automatically with type `Generated`; the support model PPT is stored as a Document (type `Document`, not `Generated`) and is validated by Orion like any upload.
 
 **e) Gates & decisions** — FR-034
 - One panel per gate. Stage-review gates: checklist summary, carried items, outcome buttons (BR-040).
@@ -508,7 +512,7 @@ Route `/transitions/:id/support-model` and list page `/support-models`.
 - **Landscape canvas** (React Flow): central app node in the middle, components around it (radial layout), edges with direction; nodes editable (rename, type, delete, add), edges editable.
 - Side panels: hosting & vendor, vendor/supplier responsibilities (list), **support tiers** L1/L2/L3 (editable text), contacts & SLA table (party, role, email, SLA), **open questions for the architect** (list, each with "Draft question to architect" → Orion draft), **sources** (each fact links to a source: diagram/page or recording timestamp).
 - Status: Draft → **Send for review** (approval chain Architect → OLM) → Agreed.
-**Step 4 – Export:** **Generate PPT** → backend builds a `.pptx` with `python-pptx` (§10.6.2), saves it as Evidence (`Generated`, linked to `FW-035`), and offers download. Re-generation creates a new version.
+**Step 4 – Export:** **Generate PPT** → backend builds a `.pptx` with `python-pptx` (§10.6.2), saves it as Evidence (type `Document`, validated by the Orion agent, linked to `FW-035`), and offers download. Re-generation creates a new version.
 
 Landscape JSON schema:
 ```json
@@ -529,15 +533,20 @@ Landscape JSON schema:
 Available on the decision-gate panel, the Overview tab, the Orion panel ("Assess gate readiness"), and via API.
 Output card:
 - **Verdict** (rules): `Ready for <gate>` / `Ready with conditions` / `Not ready` — computed from BR-040 rules.
-- **Why** (rules): blocking items grouped by lens, critical gaps, open conditions due, pending exceptions, failed eval metrics (AI), OCET status, support model status, approval chain status.
+- **Why** (rules): blocking items grouped by lens, critical gaps (severity only), key deliverables missing (own list), open conditions due, pending exceptions, failed eval metrics (AI), OCET status, support model status, approval chain status.
 - **Orion assessment** (agent, mock text): 3–5 sentence narrative ("Mobility Knowledge Agent is not ready for AtD. Three blockers: red-team evidence (S45-014) is non-compliant with exception EX-01 pending; OCET v2 still has a missing monitoring-cost input; the support model has not been drafted; two eval metrics are below the Tier 2 targets…").
 - **Recommended next actions** (agent proposals), each with a button: Draft chaser · Create action · Request inputs · Open OCET · Create support model · Request exception · Request approval (only when verdict is Ready/Ready with conditions).
 
 ### 8.10 OCET module (FR-060 MUST)
 Route `/transitions/:id/ocet`.
 - Header: currency, start year, horizon, current version + status, approval chain progress (Planner → OLM), 5-year total, variance vs previous version.
-- **Lines grid** (editable while Draft): category · description · vendor · pricing basis · base amount (start year) · growth %/yr · year overrides (popover per year with reason) · input owner · input status · computed yearly amounts (read-only columns) · line total.
-- **Summary**: category × year table + stacked bar chart by category per year + line chart of total.
+- **Per-year table** at the top: total cost · of which Mobility SOM · Cost take-out (CTO) · net cost, each per year plus the 5-year total. Variance tile: `<pct> | CTO <abs> | net <abs>`. Estimate note: "Only include costs to be paid by the support owner as a result of the project. Do not include project or existing operational costs." and "All costs in <currency>".
+- **Lines grid** (editable while Draft), columns in the order of the client's cost tracker: **Application** (first column) · **Support cost owner** · **Support cost category** · what the cost includes (description) · vendor · pricing basis · base amount (start year) · growth %/yr · year overrides (popover per year with reason) · source of cost (input owner) · input status · computed yearly amounts (read-only columns) · line total.
+- **Admin lists:** the **11 categories** (3rd Party Hosting, 3rd Party Support, 3rd Party Telecoms, Application Maintenance, Licenses, Offshore Resourcing, Onshore Resourcing, Other, Software as a Service, Managed Service, Cost Take Out) and the **cost owners** (Project, ET SOM, Mobility SOM, Other) are admin-edited option lists (`ocet_categories`, `ocet_cost_owners`); behaviour hangs on meta flags (`is_saving`, `is_ours`), not on names.
+- **Summary** hides categories whose total is 0.
+- No OCET yet: `GET /transitions/{id}/ocet` returns `200` with `null` (unknown transition: 404).
+- CTO and net appear in version compare and on the OCET approval card (§10.4).
+- **Summary**: category × year table (CTO subtracted only in the net) + stacked bar chart by category per year + line chart of total.
 - **Worked example** tooltip on growth: "100k at +10% compounding → 110k, 121k, 133.1k, 146.4k".
 - Buttons: **Request inputs** (select lines with missing/requested inputs → Orion drafts emails to the input owners with a deep link), **Submit for approval** (creates chain Planner → OLM; blocked if any line has missing base amount), **Create new version**, **Export to Excel** (SHOULD; openpyxl, saved as Evidence), **Compare versions** (diff table).
 - **Orion card** (agent): explains the version change in plain words ("Total up 8.4% vs v1, mainly AI tokens: 2028 growth overridden to +30% because two more markets onboard").
@@ -615,7 +624,7 @@ All endpoints require `X-Demo-User`. Return `403` on permission failures, `409` 
 - `GET /transitions?portfolio&region&gate&rag&type&q` → list with computed readiness, gaps, critical, RAG, next decision
 - `POST /transitions` (intake) · `GET /transitions/{id}` · `PATCH /transitions/{id}`
 - `POST /transitions/{id}/autonomous-mode` `{enabled}`
-- `GET /control-tower?filters` → KPIs, heatmap, region bars, register, escalations, calendar
+- `GET /control-tower?filters` (named filters plus `cf_<field>` custom-field filters, applied to every part, same as `/transitions`) → KPIs, heatmap, region bars, register, escalations, calendar
 - `GET /dashboard` (role-aware)
 
 **Tiering & AI profile**
@@ -627,11 +636,11 @@ All endpoints require `X-Demo-User`. Return `403` on permission failures, `409` 
 - `GET /transitions/{id}/scope` (golden set + counts) · `PUT /transitions/{id}/scope` (applicability decisions)
 - `POST /transitions/{id}/launch-assessment` (creates items, BR-010)
 - `GET /transitions/{id}/items?gate&lens&source&status&owner&applicability&q`
-- `PATCH /items/{itemId}` `{status, gap_severity, note, owner_user_id, design_effectiveness, applicability, na_reason}` (BR-030)
+- `PATCH /items/{itemId}` `{status, gap_severity, note, owner_user_id, design_effectiveness, applicability, na_reason, depends_on}` (BR-030; `depends_on` only by OR focal or IRM, else 403)
 - `POST /items/bulk` (owner / N/A)
 
 **Evidence, actions, conditions, exceptions, risks, defects**
-- `GET/POST /transitions/{id}/evidence` (multipart upload or link) · `POST /evidence/{eid}/review` `{decision, note}` · `GET /evidence/{eid}/download`
+- `GET/POST /transitions/{id}/evidence` (multipart upload or link) · `POST /evidence/{eid}/validate` (Orion re-check of a Submitted row) · `POST /evidence/{eid}/review` `{decision, note}` (API-only override, audited as Human) · `GET /evidence/{eid}/download`
 - `GET/POST /transitions/{id}/actions` · `PATCH /actions/{aid}`
 - `GET/POST /transitions/{id}/conditions` · `PATCH /conditions/{cid}`
 - `GET/POST /transitions/{id}/exceptions` (POST creates approval chain)
@@ -639,7 +648,7 @@ All endpoints require `X-Demo-User`. Return `403` on permission failures, `409` 
 - `GET/POST /transitions/{id}/defects` · `PATCH /defects/{did}` · `POST /transitions/{id}/defects/confirm-none`
 
 **Gates & approvals**
-- `GET /transitions/{id}/readiness?gate=` → readiness check (rules verdict + reasons + Orion narrative + proposals) (§8.9)
+- `GET /transitions/{id}/readiness?gate=` → readiness check (rules verdict + reasons + Orion narrative + proposals) (§8.9). `critical_gaps` = items with an open Critical-severity gap only; `key_missing` = key deliverables due at the gate that are not done (`{item_id, title, lens, reason}`), which block every positive outcome
 - `POST /transitions/{id}/gates/{gate}/review` `{outcome, note, conditions[]}` (stage reviews, BR-040)
 - `POST /transitions/{id}/gates/{gate}/request-approval` → creates ApprovalRequest (from an accepted Orion draft or directly)
 - `POST /transitions/{id}/gates/{gate}/decision` `{decision, note, conditions[]}`

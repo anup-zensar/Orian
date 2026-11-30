@@ -340,7 +340,10 @@ def list_items(db: Session, transition_id: str, filters: ItemFilters, user: User
     if filters.source:
         selected = [i for i in selected if i.playbook_item.source == filters.source]
     if filters.status:
-        selected = [i for i in selected if i.status == filters.status]
+        # A comma list matches any of its values: the Assessment filter shows one label
+        # ("Not applicable") for the stored values of every lens ("N/A", "Not applicable").
+        wanted_status = {s.strip() for s in filters.status.split(",") if s.strip()}
+        selected = [i for i in selected if i.status in wanted_status]
     if filters.owner:
         selected = [i for i in selected if i.owner_user_id == filters.owner]
     if filters.mine:
@@ -415,7 +418,10 @@ def _check_patch_permissions(
         and body.depends_on is not None
         and list(dict.fromkeys(body.depends_on)) != list(item.depends_on or [])
     ):
-        ensure_transition_role(db, user, transition, Perm.MANAGE_CONDITIONS)
+        try:
+            ensure_transition_role(db, user, transition, Perm.MANAGE_CONDITIONS)
+        except Forbidden:
+            raise Forbidden("Only the OR focal or IRM can set item dependencies") from None
     note_or_owner = ("note" in fields and body.note is not None) or (
         "owner_user_id" in fields and body.owner_user_id is not None
     )

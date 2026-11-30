@@ -204,3 +204,20 @@ def test_not_launched_has_zero_readiness_and_is_not_averaged(client, headers, db
     assert "TR-0003" not in {r["id"] for r in listed} and len(listed) == comp["value"]
     esc = {e["transition_id"]: e for e in ct["escalations"]}
     assert "TR-0003" not in esc or "readiness" not in esc["TR-0003"]["reason"]
+
+
+def test_custom_field_filters_apply_to_the_control_tower(client, headers):
+    params = {"cf_servicenow_project_type": "IT Project"}
+    listing = client.get(f"{API}/transitions", params=params, headers=headers()).json()
+    ct = _ct(client, headers, **params)
+    ids = [t["id"] for t in ct["transitions"]]
+    assert ids == [t["id"] for t in listing]
+    assert 0 < len(ids) < 6
+    assert ct["readiness_by_region"] and sum(
+        r["transitions"] for r in ct["readiness_by_region"]
+    ) == len(ids)
+    assert sum(c["count"] for c in ct["heatmap"]["cells"]) == len(ids)
+    assert all(e["transition_id"] in ids for e in ct["escalations"])
+    assert all(e["transition_id"] in ids for e in ct["calendar"])
+    active = next(k for k in ct["kpis"] if k["key"] == "active")
+    assert active["value"] <= len(ids)

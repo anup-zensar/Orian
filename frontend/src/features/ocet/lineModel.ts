@@ -85,7 +85,9 @@ export function project(line: EditLine, years: number[]): number[] {
       const g = line.year_overrides[String(y)] ?? line.growth_pct;
       prev = prev * (1 + g / 100);
     }
-    out.push(prev);
+    // Cents like the API, so 79085.4999… shows as 79,086 in the grid and in the summary (R48);
+    // the chain itself stays unrounded.
+    out.push(Math.round(prev * 100) / 100);
   });
   return out;
 }

@@ -87,7 +87,7 @@ def test_a5_missing_key_deliverable_at_gate_is_hard_blocker_even_with_conditions
     verdict = g.evaluate_verdict(ctx)
     assert verdict.verdict == g.VERDICT_NOT_READY
     assert "Key deliverable missing: T FW-005" in verdict.hard_reasons
-    assert [c.item_id for c in verdict.critical_gaps] == ["FW-005"]
+    assert [c.item_id for c in verdict.key_missing] == ["FW-005"]
     cond = g.ConditionInput("FW-005", "u", "SG3", "later")
     for outcome, conds in (("Proceed", []), ("Proceed with conditions", [cond])):
         res = g.validate_stage_review(ctx, outcome, conds)

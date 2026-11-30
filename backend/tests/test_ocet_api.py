@@ -92,6 +92,7 @@ def test_seeded_view(client, headers):
     assert lines["L2"]["support_cost_owner"] == "ET SOM"
     assert lines["L7"]["is_saving"] is True and lines["L1"]["is_saving"] is False
     assert body["our_cost_label"] == "Mobility SOM"
+    assert body["our_owners"] == ["Mobility SOM"]  # the UI's "of which" row follows this list
     assert body["cto_total"] == pytest.approx(750_000)
     assert body["net_total"] == pytest.approx(body["total"] - 750_000)
     other = _view(client, headers, "U12")
@@ -101,7 +102,7 @@ def test_seeded_view(client, headers):
 def test_not_found(client, headers):
     assert client.get(f"{API}/transitions/TR-9999/ocet", headers=headers()).status_code == 404
     res = client.get(f"{API}/transitions/TR-0014/ocet", headers=headers())
-    assert res.status_code == 404
+    assert res.status_code == 200 and res.json() is None  # no OCET yet: null, not a 404
 
 
 def test_create_estimate_and_permissions(client, headers, fresh_seed):

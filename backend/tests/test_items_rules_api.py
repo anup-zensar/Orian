@@ -48,6 +48,9 @@ def _evidence(db, row_id, status):
 
 def test_a3_complete_needs_validated_evidence(client, headers, db, fresh_seed):
     rid = _reopen(db, "FW-017")
+    # the flagship seed already holds validated evidence for FW-017: start from none
+    db.query(Evidence).filter(Evidence.transition_item_id == rid).delete()
+    db.commit()
     res = _patch(client, headers, rid, {"status": "Complete"})
     assert res.status_code == 409, res.text
     assert (
@@ -101,6 +104,8 @@ def test_a4_depends_on_validation_and_permission(client, headers, db, fresh_seed
     # a role without manage-conditions cannot set prerequisites
     res = _patch(client, headers, b.id, {"depends_on": []}, user="U13")
     assert res.status_code in (403, 404)
+    if res.status_code == 403:
+        assert res.json()["detail"] == "Only the OR focal or IRM can set item dependencies"
 
 
 def test_a5_key_deliverable_cannot_be_na(client, headers, db, fresh_seed):

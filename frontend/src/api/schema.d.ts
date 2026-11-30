@@ -1233,7 +1233,8 @@ export interface paths {
         /**
          * Get Ocet
          * @description Full OCET view of the CURRENT version (any authenticated role). 404 when the transition
-         *     does not exist or has no OCET yet (the UI then offers ``POST /transitions/{id}/ocet``).
+         *     does not exist; 200 with null when it has no OCET yet (the UI then offers
+         *     ``POST /transitions/{id}/ocet``).
          */
         get: operations["get_ocet_api_v1_transitions__transition_id__ocet_get"];
         put?: never;
@@ -3991,6 +3992,11 @@ export interface components {
              */
             party: string;
             /**
+             * Team Type
+             * @default
+             */
+            team_type: string;
+            /**
              * Role
              * @default
              */
@@ -5943,6 +5949,18 @@ export interface components {
              */
             uam_flow: components["schemas"]["FlowStepIO"][];
             /**
+             * Request Fields
+             * @default [
+             *       "User",
+             *       "Action (add / modify / delete)",
+             *       "IT-user / end-user role",
+             *       "Web / admin portal",
+             *       "Justification",
+             *       "Line-manager approval"
+             *     ]
+             */
+            request_fields: string[];
+            /**
              * Environments
              * @default []
              */
@@ -6051,6 +6069,18 @@ export interface components {
              * @default []
              */
             uam_flow: components["schemas"]["FlowStepIO"][];
+            /**
+             * Request Fields
+             * @default [
+             *       "User",
+             *       "Action (add / modify / delete)",
+             *       "IT-user / end-user role",
+             *       "Web / admin portal",
+             *       "Justification",
+             *       "Line-manager approval"
+             *     ]
+             */
+            request_fields: string[];
             /**
              * Environments
              * @default []
@@ -6639,6 +6669,11 @@ export interface components {
              * @default
              */
             our_cost_label: string;
+            /**
+             * Our Owners
+             * @default []
+             */
+            our_owners: string[];
             /**
              * Our Cost By Year
              * @default []
@@ -7895,6 +7930,11 @@ export interface components {
             blocking: components["schemas"]["BlockingGroup"][];
             /** Critical Gaps */
             critical_gaps: components["schemas"]["GateItemRef"][];
+            /**
+             * Key Missing
+             * @default []
+             */
+            key_missing: components["schemas"]["GateItemRef"][];
             /** Open Conditions */
             open_conditions: components["schemas"]["OpenConditionOut"][];
             /** Carried Items */
@@ -8335,6 +8375,11 @@ export interface components {
              * @default
              */
             team: string;
+            /**
+             * Team Type
+             * @default
+             */
+            team_type: string;
             /**
              * Contact
              * @default To be confirmed with the team
@@ -11609,7 +11654,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["OcetOut"];
+                    "application/json": components["schemas"]["OcetOut"] | null;
                 };
             };
             /** @description Forbidden */

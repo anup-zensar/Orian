@@ -84,16 +84,25 @@
         },
         "contacts": [
           {
+            "party": "Site systems team",
+            "team_type": "Site systems support (first point of contact)",
+            "role": "First point of contact",
+            "email": "To be confirmed with the team",
+            "sla": "To be confirmed with the team"
+          },
+          {
             "party": "KPMG",
             "role": "Supplier support",
-            "email": "to be provided",
-            "sla": "to be provided"
+            "email": "To be confirmed with the team",
+            "sla": "To be confirmed with the team",
+            "team_type": "Supplier support"
           },
           {
             "party": "Medallia",
             "role": "Vendor",
-            "email": "to be provided",
-            "sla": "to be provided"
+            "email": "To be confirmed with the team",
+            "sla": "To be confirmed with the team",
+            "team_type": "Supplier support"
           }
         ],
         "open_questions": [
@@ -116,7 +125,12 @@
           {
             "title": "Report IT issue",
             "owner": "End user / retailer",
-            "detail": "Reports the problem to the service desk"
+            "detail": "Reports the problem (retailers go through the territory manager)"
+          },
+          {
+            "title": "Hand off to territory manager",
+            "owner": "Territory manager",
+            "detail": "Retailer issue: territory manager reports it to the service desk"
           },
           {
             "title": "Acknowledge",
@@ -127,6 +141,11 @@
             "title": "Triage",
             "owner": "Service desk L1.5",
             "detail": "Classify, reproduce, basic checks"
+          },
+          {
+            "title": "Resolved?",
+            "owner": "Service desk L1.5",
+            "detail": "Yes: update user, validate and close. No: escalate"
           },
           {
             "title": "Escalate",
@@ -192,12 +211,17 @@
             "detail": "Identity, required fields, need. Invalid: return or reject"
           },
           {
+            "title": "Return / reject (explain missing or invalid information)",
+            "owner": "Service desk",
+            "detail": "When the request is not valid"
+          },
+          {
             "title": "Confirm line-manager approval",
             "owner": "Service desk",
             "detail": ""
           },
           {
-            "title": "Obtain OLM approval",
+            "title": "Obtain OLM approval (if policy or risk requires)",
             "owner": "Service desk",
             "detail": "Only if OLM approval is needed"
           },
@@ -237,28 +261,41 @@
           {
             "scenario": "Survey portal not available",
             "team": "Medallia support",
-            "contact": "To be confirmed with the team"
+            "contact": "To be confirmed with the team",
+            "team_type": "Supplier support"
           },
           {
             "scenario": "Survey data missing in MDH",
             "team": "Integration SOM",
-            "contact": "To be confirmed with the team"
+            "contact": "To be confirmed with the team",
+            "team_type": "Shell support team"
           },
           {
             "scenario": "Cannot sign in (SSO)",
             "team": "Identity team",
-            "contact": "To be confirmed with the team"
+            "contact": "To be confirmed with the team",
+            "team_type": "Shell support team"
           },
           {
             "scenario": "Site cannot reach the portal",
             "team": "Site systems team (first contact)",
-            "contact": "To be confirmed with the team"
+            "contact": "To be confirmed with the team",
+            "team_type": "Site systems support (first point of contact)"
           },
           {
             "scenario": "Configuration change or defect",
             "team": "KPMG (supplier)",
-            "contact": "To be confirmed with the team"
+            "contact": "To be confirmed with the team",
+            "team_type": "Supplier support"
           }
+        ],
+        "request_fields": [
+          "User",
+          "Action (add / modify / delete)",
+          "IT-user / end-user role",
+          "Web / admin portal",
+          "Justification",
+          "Line-manager approval"
         ]
       }
     }

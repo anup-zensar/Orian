@@ -158,6 +158,9 @@ class VerdictResult:
     critical_gaps: list[BlockingItem]  # open Critical gaps not under an approved exception
     hard_reasons: list[str]  # non-item hard blockers (tier, AtO extras, ...) in display order
     warnings: list[str]  # unevaluated evals, pending exceptions, ...
+    key_missing: list[BlockingItem] = field(
+        default_factory=list
+    )  # key deliverables due here, not done
 
 
 @dataclass(frozen=True)
@@ -410,8 +413,8 @@ def evaluate_verdict(ctx: GateContext) -> VerdictResult:
     return VerdictResult(
         verdict=verdict,
         blocking=blocking,
-        critical_gaps=[_to_blocking(i) for i in critical]
-        + [
+        critical_gaps=[_to_blocking(i) for i in critical],
+        key_missing=[
             BlockingItem(
                 item_id=i.item_id,
                 lens=i.lens,
@@ -420,7 +423,6 @@ def evaluate_verdict(ctx: GateContext) -> VerdictResult:
                 reason=key_missing_reason(i),
             )
             for i in key_missing
-            if i.item_id not in {c.item_id for c in critical}
         ],
         hard_reasons=hard_reasons,
         warnings=warnings,
@@ -566,6 +568,7 @@ def validate_decision(
     reasons: list[str] = []
     if ctx.gate_type == "closure":
         reasons.extend(_closure_reasons(ctx))
+        reasons.extend(key_missing_reason(i) for i in _key_missing_facts(ctx))
         facts = _blocking_facts(ctx)
         if facts:
             reasons.append(_uncovered_summary(ctx, facts))

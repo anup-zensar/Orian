@@ -19,6 +19,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from app.config import get_settings
+from app.schemas.support_models import REQUEST_FIELDS, TBC, TEAM_TYPES
 from app.services.mock._common import log_mock, simulate_latency
 
 MAX_COMPONENTS = 8
@@ -124,21 +125,24 @@ def _generic(transition: Mapping[str, Any], inputs: Mapping[str, Any]) -> dict[s
         "contacts": [
             {
                 "party": "L1 Service Desk",
+                "team_type": SITE,
                 "role": "First line support",
-                "email": "to be provided",
-                "sla": "to be provided",
+                "email": TBC,
+                "sla": TBC,
             },
             {
                 "party": "AMS supplier",
+                "team_type": SUPPLIER,
                 "role": "L2 application support",
-                "email": "to be provided",
-                "sla": "to be provided",
+                "email": TBC,
+                "sla": TBC,
             },
             {
                 "party": f"{name} product team",
+                "team_type": SHELL,
                 "role": "L3 engineering",
-                "email": "to be provided",
-                "sla": "to be provided",
+                "email": TBC,
+                "sla": TBC,
             },
         ],
         "open_questions": [
@@ -155,7 +159,18 @@ def _generic(transition: Mapping[str, Any], inputs: Mapping[str, Any]) -> dict[s
     }
 
 
-TBC = "To be confirmed with the team"
+SITE, SHELL, SUPPLIER = TEAM_TYPES
+
+# One partner supports the whole service: "end to end" close to "third party" / partner / supplier.
+_END_TO_END = r"end[- ]to[- ]end"
+_PARTY = r"(?:third[- ]part(?:y|ies)|partner|supplier)"
+_THIRD_PARTY_RE = re.compile(
+    rf"{_PARTY}\W+(?:\w+\W+){{0,8}}?{_END_TO_END}|{_END_TO_END}\W+(?:\w+\W+){{0,8}}?{_PARTY}"
+)
+
+
+def _is_third_party(text: str) -> bool:
+    return _THIRD_PARTY_RE.search(text) is not None
 
 
 def _extras(
@@ -164,18 +179,30 @@ def _extras(
     """Support-model additions generated from the components (generic landscape)."""
     names = [str(c.get("name", "")) for c in components]
     text = " ".join(str(v) for v in (inputs.get("texts") or {}).values()).lower()
-    if "third party" in text or "third-party" in text:
+    if _is_third_party(text):
         return {
             "support_mode": "third_party",
             "third_party": {"name": "Third-party supplier", "contact": TBC},
+            "environments": [dict(e) for e in _ENVIRONMENTS],
         }
     routing = [{"issue_type": "Application issue", "team": "L2 application support"}]
     scenarios = [
-        {"scenario": f"{name} not available", "team": "L2 application support", "contact": TBC},
-        {"scenario": "Cannot sign in", "team": "Identity team (Entra ID)", "contact": TBC},
+        {
+            "scenario": f"{name} not available",
+            "team": "L2 application support",
+            "team_type": SUPPLIER,
+            "contact": TBC,
+        },
+        {
+            "scenario": "Cannot sign in",
+            "team": "Identity team (Entra ID)",
+            "team_type": SHELL,
+            "contact": TBC,
+        },
         {
             "scenario": "Site cannot reach the application",
             "team": "Site systems team",
+            "team_type": SITE,
             "contact": TBC,
         },
     ]
@@ -184,7 +211,12 @@ def _extras(
             continue
         routing.append({"issue_type": f"{comp} issue", "team": f"{comp} support team"})
         scenarios.append(
-            {"scenario": f"{comp} failing", "team": f"{comp} support team", "contact": TBC}
+            {
+                "scenario": f"{comp} failing",
+                "team": f"{comp} support team",
+                "team_type": SHELL,
+                "contact": TBC,
+            }
         )
     return {
         "support_mode": "components",
@@ -192,18 +224,29 @@ def _extras(
         "routing": routing[:6],
         "ticket_fields": list(_TICKET_FIELDS),
         "uam_flow": [dict(s) for s in _UAM_FLOW],
-        "environments": [
-            {"name": "UAT", "url": "to be provided"},
-            {"name": "Production", "url": "to be provided"},
-        ],
+        "request_fields": list(REQUEST_FIELDS),
+        "environments": [dict(e) for e in _ENVIRONMENTS],
         "proactive_alerts": ["Availability alert", "Integration failure alert"],
         "solution_overview": f"{name}: overview to be taken from the SAD / HLD (to be confirmed).",
         "support_scenarios": scenarios[:8],
     }
 
 
+_ENVIRONMENTS = (
+    {"name": "UAT", "url": TBC},
+    {"name": "Production", "url": TBC},
+)
 _INCIDENT_FLOW = (
-    {"title": "Report IT issue", "owner": "End user", "detail": "Reports the problem"},
+    {
+        "title": "Report IT issue",
+        "owner": "End user / retailer",
+        "detail": "Reports the problem (retailers go through the territory manager)",
+    },
+    {
+        "title": "Hand off to territory manager",
+        "owner": "Territory manager",
+        "detail": "Retailer issue: territory manager reports it to the service desk",
+    },
     {
         "title": "Acknowledge",
         "owner": "Service desk L1.5",
@@ -214,11 +257,20 @@ _INCIDENT_FLOW = (
         "owner": "Service desk L1.5",
         "detail": "Classify, reproduce, basic checks",
     },
-    {"title": "Escalate", "owner": "Service desk L1.5", "detail": "Evidence, impact, priority"},
+    {
+        "title": "Resolved?",
+        "owner": "Service desk L1.5",
+        "detail": "Yes: update user, validate and close. No: escalate",
+    },
+    {
+        "title": "Escalate",
+        "owner": "Service desk L1.5",
+        "detail": "If not resolved: add evidence, impact, priority",
+    },
     {"title": "Route to support team", "owner": "Service desk L1.5", "detail": "By issue type"},
     {"title": "Restore", "owner": "Support team", "detail": "Fix or workaround"},
     {"title": "Update user", "owner": "Service desk L1.5", "detail": "Share fix or workaround"},
-    {"title": "Validate and close", "owner": "End user", "detail": "Confirm service restored"},
+    {"title": "Validate and close", "owner": "End user / retailer", "detail": "Confirm restored"},
 )
 _TICKET_FIELDS = (
     "User / site",
@@ -231,8 +283,17 @@ _TICKET_FIELDS = (
 _UAM_FLOW = (
     {"title": "Email request (add / modify / delete)", "owner": "Requester", "detail": ""},
     {"title": "Validate request", "owner": "Service desk", "detail": "Identity, fields, need"},
+    {
+        "title": "Return / reject (explain missing or invalid information)",
+        "owner": "Service desk",
+        "detail": "When the request is not valid",
+    },
     {"title": "Confirm line-manager approval", "owner": "Service desk", "detail": ""},
-    {"title": "Obtain OLM approval", "owner": "Service desk", "detail": "If OLM approval needed"},
+    {
+        "title": "Obtain OLM approval (if policy or risk requires)",
+        "owner": "Service desk",
+        "detail": "Only if OLM approval is needed",
+    },
     {"title": "Fulfil request", "owner": "Application support", "detail": ""},
     {
         "title": "Verify and record",

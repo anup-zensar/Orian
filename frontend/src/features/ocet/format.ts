@@ -17,3 +17,17 @@ export function fmtSigned(n: number): string {
 export function fmtPct(p: number | null): string {
   return p === null ? 'n/a' : `${p > 0 ? '+' : ''}${p.toFixed(1)}%`;
 }
+
+/**
+ * Yearly figures for the summary views: every line's yearly amount is rounded once, then the
+ * rounded values are added, so a line, its category and the totals always agree on screen.
+ */
+export function roundedByYear<
+  L extends { yearly: { year: number; amount: number }[]; category: string },
+>(lines: L[], years: number[], keep: (l: L) => boolean): number[] {
+  return years.map((y) =>
+    lines
+      .filter(keep)
+      .reduce((acc, l) => acc + Math.round(l.yearly.find((r) => r.year === y)?.amount ?? 0), 0),
+  );
+}

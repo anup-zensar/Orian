@@ -300,10 +300,10 @@ function OcetBody({ data, transitionId }: { data: OcetOut; transitionId: string 
         }
       >
         <Caption1>
-          Only include costs paid by the support owner as a result of the project - not project or
-          existing operational costs. All amounts in {data.estimate.currency}. Just an estimate is
-          fine.
+          Only include costs to be paid by the support owner as a result of the project. Do not
+          include project or existing operational costs.
         </Caption1>
+        <Caption1 style={{ fontWeight: 600 }}>All costs in {data.estimate.currency}</Caption1>
         {!editable && (
           <MessageBar intent="warning">
             <MessageBarBody>

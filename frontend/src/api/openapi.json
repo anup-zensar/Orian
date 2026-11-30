@@ -4079,7 +4079,7 @@
           "ocet"
         ],
         "summary": "Get Ocet",
-        "description": "Full OCET view of the CURRENT version (any authenticated role). 404 when the transition\ndoes not exist or has no OCET yet (the UI then offers ``POST /transitions/{id}/ocet``).",
+        "description": "Full OCET view of the CURRENT version (any authenticated role). 404 when the transition\ndoes not exist; 200 with null when it has no OCET yet (the UI then offers\n``POST /transitions/{id}/ocet``).",
         "operationId": "get_ocet_api_v1_transitions__transition_id__ocet_get",
         "parameters": [
           {
@@ -4114,7 +4114,15 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/OcetOut"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/OcetOut"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Get Ocet Api V1 Transitions  Transition Id  Ocet Get"
                 }
               }
             }
@@ -15333,6 +15341,12 @@
             "title": "Party",
             "default": ""
           },
+          "team_type": {
+            "type": "string",
+            "maxLength": 100,
+            "title": "Team Type",
+            "default": ""
+          },
           "role": {
             "type": "string",
             "maxLength": 200,
@@ -20499,6 +20513,23 @@
             "title": "Uam Flow",
             "default": []
           },
+          "request_fields": {
+            "items": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Request Fields",
+            "default": [
+              "User",
+              "Action (add / modify / delete)",
+              "IT-user / end-user role",
+              "Web / admin portal",
+              "Justification",
+              "Line-manager approval"
+            ]
+          },
           "environments": {
             "items": {
               "$ref": "#/components/schemas/EnvironmentIO"
@@ -20673,6 +20704,23 @@
             "maxItems": 20,
             "title": "Uam Flow",
             "default": []
+          },
+          "request_fields": {
+            "items": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Request Fields",
+            "default": [
+              "User",
+              "Action (add / modify / delete)",
+              "IT-user / end-user role",
+              "Web / admin portal",
+              "Justification",
+              "Line-manager approval"
+            ]
           },
           "environments": {
             "items": {
@@ -22046,6 +22094,14 @@
             "type": "string",
             "title": "Our Cost Label",
             "default": ""
+          },
+          "our_owners": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Our Owners",
+            "default": []
           },
           "our_cost_by_year": {
             "items": {
@@ -24731,6 +24787,14 @@
             "type": "array",
             "title": "Critical Gaps"
           },
+          "key_missing": {
+            "items": {
+              "$ref": "#/components/schemas/GateItemRef"
+            },
+            "type": "array",
+            "title": "Key Missing",
+            "default": []
+          },
           "open_conditions": {
             "items": {
               "$ref": "#/components/schemas/OpenConditionOut"
@@ -25839,6 +25903,12 @@
             "type": "string",
             "maxLength": 200,
             "title": "Team",
+            "default": ""
+          },
+          "team_type": {
+            "type": "string",
+            "maxLength": 100,
+            "title": "Team Type",
             "default": ""
           },
           "contact": {

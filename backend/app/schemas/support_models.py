@@ -41,8 +41,25 @@ class SupportTiersIO(BaseModel):
     L3: str = Field(default="", max_length=1000)
 
 
+TBC = "To be confirmed with the team"
+TEAM_TYPES = (
+    "Site systems support (first point of contact)",
+    "Shell support team",
+    "Supplier support",
+)
+REQUEST_FIELDS = (
+    "User",
+    "Action (add / modify / delete)",
+    "IT-user / end-user role",
+    "Web / admin portal",
+    "Justification",
+    "Line-manager approval",
+)
+
+
 class ContactIO(BaseModel):
     party: str = Field(default="", max_length=200)
+    team_type: str = Field(default="", max_length=100)
     role: str = Field(default="", max_length=200)
     email: str = Field(default="", max_length=200)
     sla: str = Field(default="", max_length=200)
@@ -95,7 +112,8 @@ class ScenarioIO(BaseModel):
 
     scenario: str = Field(default="", max_length=300)
     team: str = Field(default="", max_length=200)
-    contact: str = Field(default="To be confirmed with the team", max_length=300)
+    team_type: str = Field(default="", max_length=100)
+    contact: str = Field(default=TBC, max_length=300)
 
 
 class ThirdPartyIO(BaseModel):
@@ -128,6 +146,9 @@ class LandscapeIn(BaseModel):
         default=[], max_length=30
     )
     uam_flow: list[FlowStepIO] = Field(default=[], max_length=20)
+    request_fields: list[Annotated[str, StringConstraints(max_length=200)]] = Field(
+        default=list(REQUEST_FIELDS), max_length=20
+    )
     environments: list[EnvironmentIO] = Field(default=[], max_length=10)
     proactive_alerts: list[Text] = Field(default=[], max_length=20)
     solution_overview: Annotated[str, StringConstraints(max_length=3000)] = ""

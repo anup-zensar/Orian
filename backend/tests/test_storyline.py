@@ -186,8 +186,9 @@ def step5_readiness_and_chaser(w: Walker) -> None:
     assert check["verdict_label"] == "Not ready for SG4 (AtD)"
     assert check["narrative_by"] == "Orion agent"
     assert {"S45-014", "FW-008", "FW-035"} <= blocking_ids(check)
-    # A5: the key deliverables due at AtD that are not done (OCET, support model) are critical too
-    assert [g["item_id"] for g in check["critical_gaps"]] == ["S45-014", "FW-008", "FW-035"]
+    # critical_gaps is severity-only; the key deliverables due at AtD not done are key_missing (A5)
+    assert [g["item_id"] for g in check["critical_gaps"]] == ["S45-014"]
+    assert [g["item_id"] for g in check["key_missing"]] == ["FW-008", "FW-035"]
     assert [e["ref"] for e in check["pending_exceptions"]] == ["EX-01"]
     assert [c["id"] for c in check["open_conditions"]] == ["CON-001"]
     assert {f["metric_id"] for f in check["failed_evals"]} == {"EV-03", "EV-12"}

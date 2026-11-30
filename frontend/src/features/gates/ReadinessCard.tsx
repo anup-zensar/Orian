@@ -302,6 +302,20 @@ export function ReadinessCard(props: {
         </div>
       )}
 
+      {(r.key_missing ?? []).length > 0 && (
+        <div className={s.group}>
+          <Subtitle2 as="h4">Key deliverables missing</Subtitle2>
+          <ul className={s.list}>
+            {(r.key_missing ?? []).map((i) => (
+              <li key={i.item_id}>
+                <AppLink to={itemLink(i.item_id)}>{i.item_id}</AppLink> {i.title} ·{' '}
+                <Caption1>{i.reason}</Caption1>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       {r.open_conditions.length > 0 && (
         <div className={s.group}>
           <Subtitle2 as="h4">Open conditions</Subtitle2>

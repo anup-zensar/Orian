@@ -33,14 +33,15 @@ _ERR = {
 }
 
 
-@router.get("/transitions/{transition_id}/ocet", response_model=OcetOut, responses=_ERR)
+@router.get("/transitions/{transition_id}/ocet", response_model=OcetOut | None, responses=_ERR)
 def get_ocet(
     transition_id: str,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
-) -> OcetOut:
+) -> OcetOut | None:
     """Full OCET view of the CURRENT version (any authenticated role). 404 when the transition
-    does not exist or has no OCET yet (the UI then offers ``POST /transitions/{id}/ocet``).
+    does not exist; 200 with null when it has no OCET yet (the UI then offers
+    ``POST /transitions/{id}/ocet``).
     """
     return domain.get_ocet_view(db, transition_id, user)
 

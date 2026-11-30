@@ -951,6 +951,13 @@ def put_option_items(db: Session, user: User, key: str, body: dto.OptionItemsIn)
         if key == "severities":
             reasons += check_one_critical([(i.active, i.meta) for i in body.items])
             reasons += _check_critical_kept(db, existing, body.items)
+        if key == "ocet_categories" and not any(
+            i.active and i.meta.get("is_saving") for i in body.items
+        ):
+            reasons.append(
+                "At least one active category must be a cost take-out (CTO) category, "
+                "or no OCET could be submitted."
+            )
         if ol.is_builtin and not any(i.active for i in body.items):
             reasons += [f"{ol.label or key}: at least one value must stay active"]
     if key == "evidence_types":

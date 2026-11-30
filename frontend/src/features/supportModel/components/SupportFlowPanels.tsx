@@ -33,12 +33,44 @@ const useStyles = makeStyles({
   grow: { flexGrow: 1, minWidth: 0 },
 });
 
+const TEAM_TYPES = [
+  'Site systems support (first point of contact)',
+  'Shell support team',
+  'Supplier support',
+];
+
+/** Team type picker (first point of contact / Shell team / supplier). */
+export function TeamTypeSelect(props: {
+  label: string;
+  value: string;
+  disabled: boolean;
+  onChange: (v: string) => void;
+}) {
+  return (
+    <Dropdown
+      size="small"
+      aria-label={props.label}
+      value={props.value}
+      selectedOptions={props.value ? [props.value] : []}
+      placeholder="Choose a type"
+      disabled={props.disabled}
+      onOptionSelect={(_, d) => props.onChange(d.optionValue ?? '')}
+    >
+      {TEAM_TYPES.map((t) => (
+        <Option key={t} value={t}>
+          {t}
+        </Option>
+      ))}
+    </Dropdown>
+  );
+}
+
 /** Editable table of text rows (same pattern as the contacts table). */
 function RowTable<T extends object>(props: {
   title: string;
   addLabel: string;
   rows: T[];
-  columns: { key: keyof T & string; label: string }[];
+  columns: { key: keyof T & string; label: string; teamType?: boolean }[];
   blank: T;
   editable: boolean;
   onChange: (rows: T[]) => void;
@@ -77,17 +109,28 @@ function RowTable<T extends object>(props: {
                 <TableRow key={i}>
                   {props.columns.map((c) => (
                     <TableCell key={c.key}>
-                      <Input
-                        size="small"
-                        aria-label={`${c.label} of ${props.title} ${i + 1}`}
-                        value={String(r[c.key] ?? '')}
-                        disabled={!editable}
-                        onChange={(_, d) =>
-                          props.onChange(
-                            rows.map((x, j) => (j === i ? { ...x, [c.key]: d.value } : x)),
-                          )
-                        }
-                      />
+                      {c.teamType ? (
+                        <TeamTypeSelect
+                          label={`${c.label} of ${props.title} ${i + 1}`}
+                          value={String(r[c.key] ?? '')}
+                          disabled={!editable}
+                          onChange={(v) =>
+                            props.onChange(rows.map((x, j) => (j === i ? { ...x, [c.key]: v } : x)))
+                          }
+                        />
+                      ) : (
+                        <Input
+                          size="small"
+                          aria-label={`${c.label} of ${props.title} ${i + 1}`}
+                          value={String(r[c.key] ?? '')}
+                          disabled={!editable}
+                          onChange={(_, d) =>
+                            props.onChange(
+                              rows.map((x, j) => (j === i ? { ...x, [c.key]: d.value } : x)),
+                            )
+                          }
+                        />
+                      )}
                     </TableCell>
                   ))}
                   {editable && (
@@ -264,6 +307,13 @@ export function SupportFlowPanels(props: {
             editable={editable}
             onChange={(uam_flow) => onPatch({ uam_flow })}
           />
+          <TextList
+            title="Access request must state"
+            addLabel="Add field"
+            items={l.request_fields ?? []}
+            editable={editable}
+            onChange={(request_fields) => onPatch({ request_fields })}
+          />
           <RowTable
             title="Support scenarios"
             addLabel="Add scenario"
@@ -271,9 +321,15 @@ export function SupportFlowPanels(props: {
             columns={[
               { key: 'scenario', label: 'Scenario' },
               { key: 'team', label: 'Team' },
+              { key: 'team_type', label: 'Team type', teamType: true },
               { key: 'contact', label: 'Contact' },
             ]}
-            blank={{ scenario: '', team: '', contact: 'To be confirmed with the team' }}
+            blank={{
+              scenario: '',
+              team: '',
+              team_type: '',
+              contact: 'To be confirmed with the team',
+            }}
             editable={editable}
             onChange={(support_scenarios) => onPatch({ support_scenarios })}
           />

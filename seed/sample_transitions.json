@@ -253,6 +253,46 @@
           "type": "Document",
           "file": "files/pi-controls.docx",
           "status": "Submitted"
+        },
+        {
+          "id": "EVD-004",
+          "item_id": "FW-001",
+          "title": "Project charter - investment proposal (SteerCo approved)",
+          "type": "Link",
+          "url": "Project-charter-investment-proposal.pdf",
+          "status": "Accepted"
+        },
+        {
+          "id": "EVD-005",
+          "item_id": "FW-005",
+          "title": "SAD v1.0 - solution architecture document (HLD)",
+          "type": "Link",
+          "url": "SAD-v1.0-solution-architecture.docx",
+          "status": "Accepted"
+        },
+        {
+          "id": "EVD-006",
+          "item_id": "FW-007",
+          "title": "R&M cost - initial estimate",
+          "type": "Link",
+          "url": "RM-cost-initial-estimate.xlsx",
+          "status": "Accepted"
+        },
+        {
+          "id": "EVD-007",
+          "item_id": "FW-017",
+          "title": "Test strategy and plan",
+          "type": "Link",
+          "url": "Test-strategy-and-plan.docx",
+          "status": "Accepted"
+        },
+        {
+          "id": "EVD-008",
+          "item_id": "FW-021",
+          "title": "SIT and UAT test results",
+          "type": "Link",
+          "url": "SIT-UAT-test-results.xlsx",
+          "status": "Accepted"
         }
       ],
       "eval_results": {

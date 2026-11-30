@@ -330,6 +330,17 @@ def test_closure_rules():
     assert evaluate_verdict(busy).verdict == "Not ready"
 
 
+def test_closure_blocked_by_key_deliverable_due_at_closure():
+    c = ctx("CLOSURE", [item("K", due="CLOSURE", key_deliverable=True, title="Lessons learned")])
+    res = validate_decision(c, "Close", [])
+    assert not res.allowed
+    assert any(
+        r.startswith("Key deliverable missing") and "Lessons learned" in r for r in res.reasons
+    )
+    assert [b.item_id for b in evaluate_verdict(c).key_missing] == ["K"]
+    assert evaluate_verdict(c).critical_gaps == []
+
+
 # --- verdict -----------------------------------------------------------------------------------
 
 

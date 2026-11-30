@@ -22,7 +22,7 @@ from app.domain.metrics import (
     reference_lists,
     to_summary,
 )
-from app.domain.transitions import filter_metrics
+from app.domain.transitions import _matches_custom, filter_metrics
 from app.models import Transition, User
 from app.rules.constants import GATE_SHORT
 from app.rules.rag import AMBER, GREEN, GREY, RED
@@ -217,8 +217,17 @@ def build_calendar(rows: list[TransitionMetrics], horizon_days: int) -> list[Cal
     return entries
 
 
-def build_control_tower(db: Session, user: User, filters: TransitionFilters) -> ControlTowerOut:
-    everything = compute_metrics(db, list(db.scalars(select(Transition)).all()))
+def build_control_tower(
+    db: Session,
+    user: User,
+    filters: TransitionFilters,
+    custom: dict[str, str] | None = None,
+) -> ControlTowerOut:
+    """``custom`` holds the ``cf_<key>`` filters; like the row filters they apply to every part."""
+    transitions = [
+        t for t in db.scalars(select(Transition)).all() if _matches_custom(t, custom or {})
+    ]
+    everything = compute_metrics(db, transitions)
     rows = filter_metrics(everything, user, filters)
     tile_filters = filters.model_copy(update={k: None for k in TILE_FILTER_KEYS})
     heat_filters = filters.model_copy(update={k: None for k in HEATMAP_FILTER_KEYS})

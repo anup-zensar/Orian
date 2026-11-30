@@ -63,7 +63,8 @@ export function GenerateStep(props: {
     <div className={s.stack}>
       <Body1>
         Orion reads the Confluence page, transcript, design and diagrams and drafts the application
-        landscape, support tiers, contacts and open questions.
+        landscape, support tiers, contacts, incident flow, user access flow, support scenarios,
+        environments and open questions.
       </Body1>
       <div className={s.row}>
         <Button

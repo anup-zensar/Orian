@@ -7,7 +7,9 @@ type S = components['schemas'];
 export type GatesOverview = S['GatesOverviewOut'];
 export type GateOverview = S['GateOverview'];
 export type GateReviewRecord = S['GateReviewRecord'];
-export type Readiness = S['ReadinessCheckOut'];
+/** Key deliverable due at the gate and not done (field may be absent in older generated types). */
+export type KeyMissingItem = { item_id: string; title: string; lens: string; reason: string };
+export type Readiness = S['ReadinessCheckOut'] & { key_missing?: KeyMissingItem[] };
 export type DecisionOption = S['DecisionOption'];
 export type RecommendedAction = S['RecommendedAction'];
 export type GateItemRef = S['GateItemRef'];

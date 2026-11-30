@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ApiError, apiFetch } from '../../api/client';
+import { apiFetch } from '../../api/client';
 import { invalidateTransitionData, transitionKey } from '../../api/queryKeys';
 import type { components } from '../../api/schema';
 
@@ -13,20 +13,14 @@ export type CompareRow = S['CompareRowOut'];
 export type VarianceRow = S['VarianceRowOut'];
 export type RequestInputsResult = S['RequestInputsOut'];
 
-/** Current OCET of a transition. Resolves to null when no estimate exists yet (404). */
+/** Current OCET of a transition. Resolves to null when no estimate exists yet. */
 export function useOcet(transitionId: string) {
   return useQuery({
     queryKey: transitionKey(transitionId, 'ocet'),
-    queryFn: async ({ signal }) => {
-      try {
-        return await apiFetch<OcetOut>(`/transitions/${encodeURIComponent(transitionId)}/ocet`, {
-          signal,
-        });
-      } catch (e) {
-        if (e instanceof ApiError && e.status === 404) return null;
-        throw e;
-      }
-    },
+    queryFn: ({ signal }) =>
+      apiFetch<OcetOut | null>(`/transitions/${encodeURIComponent(transitionId)}/ocet`, {
+        signal,
+      }),
     refetchOnWindowFocus: false,
   });
 }

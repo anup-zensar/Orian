@@ -405,6 +405,7 @@ def build_version_out(db: Session, version: OcetVersion, user: User) -> OcetOut:
         grand_total_by_year=_yearly(proj.grand_total_by_year),
         total=proj.total,
         our_cost_label=ref["our_label"],
+        our_owners=list(ref["our_owners"]),
         our_cost_by_year=_yearly(proj.our_cost_by_year),
         our_cost_total=proj.our_cost_total,
         cto_by_year=_yearly(proj.cto_by_year),
@@ -432,9 +433,15 @@ def build_version_out(db: Session, version: OcetVersion, user: User) -> OcetOut:
     )
 
 
-def get_ocet_view(db: Session, transition_id: str, user: User) -> OcetOut:
-    """Full OcetOut for the transition's current version. 404 without transition / estimate."""
-    estimate = _estimate(db, transition_id)
+def get_ocet_view(db: Session, transition_id: str, user: User) -> OcetOut | None:
+    """Full OcetOut for the transition's current version. 404 for an unknown transition; None
+    (HTTP 200 with null) when the transition has no OCET yet."""
+    _transition(db, transition_id)
+    estimate = db.scalars(
+        select(OcetEstimate).where(OcetEstimate.transition_id == transition_id)
+    ).first()
+    if estimate is None:
+        return None
     version = next((v for v in estimate.versions if v.version == estimate.current_version), None)
     if version is None and estimate.versions:
         version = estimate.versions[-1]

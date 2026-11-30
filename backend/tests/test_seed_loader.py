@@ -249,9 +249,18 @@ def test_flagship_gate_history_actions_evidence(db):
     assert actions["ACT-002"].status == "In progress"
 
     evidence = {e.id: e for e in db.scalars(select(Evidence))}
-    assert set(evidence) == {"EVD-001", "EVD-002", "EVD-003"}
+    assert set(evidence) == {f"EVD-00{n}" for n in range(1, 9)}
     items = {k: db.get(TransitionItem, e.transition_item_id) for k, e in evidence.items()}
-    assert [items[k].playbook_item_id for k in sorted(items)] == ["FW-006", "FW-012", "S45-015"]
+    assert [items[k].playbook_item_id for k in sorted(items)] == [
+        "FW-006",
+        "FW-012",
+        "S45-015",
+        "FW-001",
+        "FW-005",
+        "FW-007",
+        "FW-017",
+        "FW-021",
+    ]
     for key, ev in evidence.items():
         assert ev.submitted_by == items[key].owner_user_id
         # CR-04 (A-119): seeded Validated evidence carries an Orion agent verdict, no human reviewer.
@@ -261,6 +270,13 @@ def test_flagship_gate_history_actions_evidence(db):
         else:
             assert ev.reviewed_at is None and ev.review_note is None
     assert evidence["EVD-003"].status == "Submitted"
+    for n in range(4, 9):  # Completed key deliverables carry validated link evidence
+        ev = evidence[f"EVD-00{n}"]
+        assert ev.status == "Accepted" and ev.type == "Link" and not ev.file_path
+        assert (
+            ev.url.startswith("https://sharepoint.example/")
+            and "(sample data)" not in ev.review_note
+        )
 
 
 def test_seeded_evidence_files_download(client, headers):

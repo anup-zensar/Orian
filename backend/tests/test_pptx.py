@@ -145,3 +145,42 @@ def test_generator_fills_support_fields_and_old_landscape_loads():
     assert all(s.contact == "To be confirmed with the team" for s in model.support_scenarios)
     old = LandscapeIn.model_validate({"central_app": "Old"})
     assert old.support_mode == "components" and old.routing == []
+
+
+def test_uam_slide_lists_request_fields_and_scenarios_group_by_team_type():
+    landscape = {
+        **_voc(),
+        "request_fields": ["User", "Justification"],
+    }
+    prs = _open(landscape)
+    assert "Request must state: User; Justification" in _texts(prs.slides[6])
+    scenarios = _texts(prs.slides[7])
+    assert "Team types" in scenarios and "Shell support team" in scenarios
+    assert "first point of contact" in scenarios
+    assert "Team type" in _texts(prs.slides[3])  # contacts table column
+    assert len(prs.slides) == 9
+
+
+def test_generator_flows_team_types_and_third_party_trigger():
+    from app.schemas.support_models import REQUEST_FIELDS, TBC, TEAM_TYPES, LandscapeIn
+
+    gen = MockSupportModelGenerator()
+    generic = LandscapeIn.model_validate(gen.generate({"name": "Some App"}, {}))
+    assert generic.request_fields == list(REQUEST_FIELDS)
+    uam = [s.title for s in generic.uam_flow]
+    assert any(t.startswith("Return / reject") for t in uam)
+    assert any(t.startswith("Obtain OLM approval") for t in uam)
+    incident = [s.title for s in generic.incident_flow]
+    assert "Resolved?" in incident and any("territory manager" in t.lower() for t in incident)
+    assert all(s.team_type in TEAM_TYPES for s in generic.support_scenarios)
+    assert all(c.team_type in TEAM_TYPES for c in generic.contacts)
+    assert all(c.email == TBC and c.sla == TBC for c in generic.contacts)
+    assert [e.url for e in generic.environments] == [TBC, TBC]
+
+    mention = gen.generate({"name": "Some App"}, {"texts": {"d.txt": "Uses third-party APIs"}})
+    assert mention["support_mode"] == "components"
+    third = gen.generate(
+        {"name": "FR App"}, {"texts": {"t.txt": "A third party supports it end to end."}}
+    )
+    assert third["support_mode"] == "third_party"
+    assert [e["name"] for e in third["environments"]] == ["UAT", "Production"]

@@ -115,7 +115,8 @@ class ReadinessCheckOut(BaseModel):
     verdict_label: str  # "Not ready for AtD" | "Ready for AtD" | "Ready with conditions for AtD"
     lenses: LensValues  # readiness % per lens at that gate
     blocking: list[BlockingGroup]  # only lenses with items; order Business, Technical, Compliance
-    critical_gaps: list[GateItemRef]
+    critical_gaps: list[GateItemRef]  # open severity-Critical gaps only
+    key_missing: list[GateItemRef] = []  # key deliverables due at this gate and not done
     open_conditions: list[OpenConditionOut]  # open, due <= gate
     carried_items: list[CarriedItemOut]
     pending_exceptions: list[PendingExceptionOut]

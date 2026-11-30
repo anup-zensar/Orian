@@ -129,6 +129,7 @@ class OcetOut(BaseModel):
     grand_total_by_year: list[YearAmount]  # gross cost (savings excluded)
     total: float
     our_cost_label: str = ""  # label of the support cost owner shown in its own row
+    our_owners: list[str] = []  # cost-owner values flagged "our cost" (admin meta is_ours)
     our_cost_by_year: list[YearAmount] = []
     our_cost_total: float = 0.0
     cto_by_year: list[YearAmount] = []  # savings (positive numbers)

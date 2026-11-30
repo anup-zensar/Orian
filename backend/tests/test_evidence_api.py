@@ -6,6 +6,7 @@ from sqlalchemy import select
 
 from app.models import AuditEvent
 
+CONTENT = b"%PDF-1.4 test content" + b" " * 120  # >= 100 bytes: the mock rejects tiny files
 API = "/api/v1"
 T = "TR-0001"
 TECH_ITEM = "S3-019"  # Technical lens (OR focal reviews)
@@ -14,7 +15,7 @@ COMP_ITEM = "S45-014"  # Compliance lens (IRM reviews)
 
 def _upload(client, headers, user="U10", **form):
     data = {"title": "Stress test report", "type": "Document", "item_id": TECH_ITEM, **form}
-    files = {"file": ("pen test (final).pdf", b"%PDF-1.4 test content", "application/pdf")}
+    files = {"file": ("pen test (final).pdf", CONTENT, "application/pdf")}
     return client.post(
         f"{API}/transitions/{T}/evidence", data=data, files=files, headers=headers(user)
     )
@@ -61,7 +62,7 @@ def test_upload_download_round_trip(client, headers, db, fresh_seed):
     assert ev["submitted_by"]["id"] == "U10"
     dl = client.get(f"{API}/evidence/{ev['id']}/download", headers=headers())
     assert dl.status_code == 200
-    assert dl.content == b"%PDF-1.4 test content"
+    assert dl.content == CONTENT
     assert dl.headers["content-type"].startswith("application/pdf")
     disp = dl.headers["content-disposition"]
     assert (
@@ -88,7 +89,8 @@ def test_filters(client, headers, fresh_seed):
     assert ev["id"] in [r["id"] for r in by_item]
     assert all(r["item_id"] == TECH_ITEM for r in by_item)
     by_type = client.get(base, params={"type": "Link"}, headers=headers()).json()
-    assert [r["id"] for r in by_type] == [link.json()["id"]]
+    assert link.json()["id"] in [r["id"] for r in by_type]
+    assert all(r["type"] == "Link" for r in by_type)
     by_status = client.get(base, params={"status": "Accepted"}, headers=headers()).json()
     assert ev["id"] in [r["id"] for r in by_status]
     assert all(r["status"] == "Accepted" for r in by_status)

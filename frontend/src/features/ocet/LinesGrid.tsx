@@ -168,10 +168,10 @@ export function LinesGrid(props: {
         <thead>
           <tr>
             {[
-              'Description',
-              'Support cost category',
               'Application',
               'Support cost owner',
+              'Support cost category',
+              'What is this cost including',
               'Vendor',
               'Pricing basis',
             ].map((h) => (
@@ -191,7 +191,7 @@ export function LinesGrid(props: {
               </span>
             </th>
             <th className={s.th}>Year overrides</th>
-            <th className={s.th}>Input owner</th>
+            <th className={s.th}>Source of cost (input owner)</th>
             <th className={s.th}>Input status</th>
             {years.map((y) => (
               <th key={y} className={mergeClasses(s.th, s.num)}>
@@ -205,45 +205,12 @@ export function LinesGrid(props: {
         <tbody>
           {lines.map((l, index) => {
             const yearly = project(l, years);
-            const total = yearly.reduce((a, b) => a + b, 0);
+            const total = yearly.reduce((a, b) => a + Math.round(b), 0);
             const patch = (p: Partial<EditLine>) => props.onChange(l.key, p);
             const label = l.description || l.category;
             const saving = props.savingCategories.includes(l.category);
             return (
               <tr key={l.key}>
-                <td className={mergeClasses(s.td, s.title)}>
-                  {editable ? (
-                    <Input
-                      size="small"
-                      aria-label={`Description of line ${index + 1} (${l.category})`}
-                      value={l.description}
-                      onChange={(_, d) => patch({ description: d.value })}
-                    />
-                  ) : (
-                    l.description
-                  )}
-                  {saving && (
-                    <Badge color="success" appearance="tint" size="small">
-                      Saving - subtracted from cost
-                    </Badge>
-                  )}
-                </td>
-                <td className={mergeClasses(s.td, s.sel)}>
-                  {editable ? (
-                    <Select
-                      size="small"
-                      aria-label={`Category of ${label}`}
-                      value={l.category}
-                      onChange={(_, d) => patch({ category: d.value })}
-                    >
-                      {props.categories.map((c) => (
-                        <option key={c}>{c}</option>
-                      ))}
-                    </Select>
-                  ) : (
-                    l.category
-                  )}
-                </td>
                 <td className={mergeClasses(s.td, s.sel)}>
                   {editable ? (
                     <Input
@@ -275,6 +242,39 @@ export function LinesGrid(props: {
                     </Select>
                   ) : (
                     l.support_cost_owner
+                  )}
+                </td>
+                <td className={mergeClasses(s.td, s.sel)}>
+                  {editable ? (
+                    <Select
+                      size="small"
+                      aria-label={`Category of ${label}`}
+                      value={l.category}
+                      onChange={(_, d) => patch({ category: d.value })}
+                    >
+                      {props.categories.map((c) => (
+                        <option key={c}>{c}</option>
+                      ))}
+                    </Select>
+                  ) : (
+                    l.category
+                  )}
+                </td>
+                <td className={mergeClasses(s.td, s.title)}>
+                  {editable ? (
+                    <Input
+                      size="small"
+                      aria-label={`Description of line ${index + 1} (${l.category})`}
+                      value={l.description}
+                      onChange={(_, d) => patch({ description: d.value })}
+                    />
+                  ) : (
+                    l.description
+                  )}
+                  {saving && (
+                    <Badge color="success" appearance="tint" size="small">
+                      Saving - subtracted from cost
+                    </Badge>
                   )}
                 </td>
                 <td className={mergeClasses(s.td, s.sel)}>
