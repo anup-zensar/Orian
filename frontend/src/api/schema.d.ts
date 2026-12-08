@@ -5055,6 +5055,18 @@ export interface components {
             /** Gates */
             gates: components["schemas"]["GateOverview"][];
         };
+        /**
+         * GatesThresholdsDoc
+         * @description CR-05: ``only_key_deliverables_block`` True = only key deliverables (and the fixed gate checks
+         *     such as the approval chain, tier and closure rules) stop a gate; other open items show as gaps.
+         */
+        GatesThresholdsDoc: {
+            /**
+             * Only Key Deliverables Block
+             * @default true
+             */
+            only_key_deliverables_block: boolean;
+        };
         /** GenerateOut */
         GenerateOut: {
             support_model: components["schemas"]["SupportModelOut"];
@@ -5780,6 +5792,8 @@ export interface components {
             blocked_by: string[];
             /** Evidence Count */
             evidence_count: number;
+            /** Evidence Validated */
+            evidence_validated: number;
             /** Open Condition Id */
             open_condition_id: string | null;
             /** Exception Ref */
@@ -7935,6 +7949,26 @@ export interface components {
              * @default []
              */
             key_missing: components["schemas"]["GateItemRef"][];
+            /**
+             * Key Total
+             * @default 0
+             */
+            key_total: number;
+            /**
+             * Key Done
+             * @default 0
+             */
+            key_done: number;
+            /**
+             * Key Only Mode
+             * @default false
+             */
+            key_only_mode: boolean;
+            /**
+             * Other Checks
+             * @default []
+             */
+            other_checks: string[];
             /** Open Conditions */
             open_conditions: components["schemas"]["OpenConditionOut"][];
             /** Carried Items */
@@ -8748,6 +8782,7 @@ export interface components {
             default_horizon_years: number;
             /** Default Growth Pct */
             default_growth_pct: number;
+            gates?: components["schemas"]["GatesThresholdsDoc"];
         };
         /** ThresholdsIn */
         ThresholdsIn: {

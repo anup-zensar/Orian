@@ -117,6 +117,14 @@ class ReadinessCheckOut(BaseModel):
     blocking: list[BlockingGroup]  # only lenses with items; order Business, Technical, Compliance
     critical_gaps: list[GateItemRef]  # open severity-Critical gaps only
     key_missing: list[GateItemRef] = []  # key deliverables due at this gate and not done
+    key_total: int = (
+        0  # CR-05: key deliverables due AT this gate (applicable, in scope), done or not
+    )
+    key_done: int = 0  # CR-05: how many of them are done
+    key_only_mode: bool = False  # CR-05: only key deliverables block a gate (Admin setting)
+    # CR-05: rule checks that block the gate besides items (SG0 tier, AtO extras, closure rules),
+    # e.g. "OCET is not approved"; key deliverables are in key_missing, not here.
+    other_checks: list[str] = []
     open_conditions: list[OpenConditionOut]  # open, due <= gate
     carried_items: list[CarriedItemOut]
     pending_exceptions: list[PendingExceptionOut]

@@ -18266,6 +18266,18 @@
         ],
         "title": "GatesOverviewOut"
       },
+      "GatesThresholdsDoc": {
+        "properties": {
+          "only_key_deliverables_block": {
+            "type": "boolean",
+            "title": "Only Key Deliverables Block",
+            "default": true
+          }
+        },
+        "type": "object",
+        "title": "GatesThresholdsDoc",
+        "description": "CR-05: ``only_key_deliverables_block`` True = only key deliverables (and the fixed gate checks\nsuch as the approval chain, tier and closure rules) stop a gate; other open items show as gaps."
+      },
       "GenerateOut": {
         "properties": {
           "support_model": {
@@ -20080,6 +20092,10 @@
             "type": "integer",
             "title": "Evidence Count"
           },
+          "evidence_validated": {
+            "type": "integer",
+            "title": "Evidence Validated"
+          },
           "open_condition_id": {
             "anyOf": [
               {
@@ -20187,6 +20203,7 @@
           "depends_on",
           "blocked_by",
           "evidence_count",
+          "evidence_validated",
           "open_condition_id",
           "exception_ref",
           "exception_status",
@@ -24795,6 +24812,29 @@
             "title": "Key Missing",
             "default": []
           },
+          "key_total": {
+            "type": "integer",
+            "title": "Key Total",
+            "default": 0
+          },
+          "key_done": {
+            "type": "integer",
+            "title": "Key Done",
+            "default": 0
+          },
+          "key_only_mode": {
+            "type": "boolean",
+            "title": "Key Only Mode",
+            "default": false
+          },
+          "other_checks": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Other Checks",
+            "default": []
+          },
           "open_conditions": {
             "items": {
               "$ref": "#/components/schemas/OpenConditionOut"
@@ -26837,6 +26877,9 @@
             "maximum": 1000.0,
             "minimum": -100.0,
             "title": "Default Growth Pct"
+          },
+          "gates": {
+            "$ref": "#/components/schemas/GatesThresholdsDoc"
           }
         },
         "type": "object",

@@ -396,6 +396,11 @@ def _n(count: int, word: str) -> str:
     return f"{count} {word}" if count == 1 else f"{count} {word}s"
 
 
+def _gate_noun(gate_type: str | None) -> str:
+    """Only the AtD and AtO gates are decisions; the stage gates and closure are reviews."""
+    return "decision" if gate_type == "decision" else "review"
+
+
 def _human_date(value: Any) -> str:
     """ "2026-11-18" -> "18 Nov 2026" (the app's date style); anything else is returned as text."""
     try:
@@ -482,10 +487,10 @@ def leadership_update(scope_data: Mapping[str, Any]) -> str:
 
     lines += ["", "## Decisions due in the next 30 days", ""]
     lines += [
-        f"- {x['gate_short']} decision for {x['name']} on {_human_date(x['date'])} ({_n(x['days'], 'day')}), "
+        f"- {x['gate_short']} {_gate_noun(x.get('gate_type'))} for {x['name']} on {_human_date(x['date'])} ({_n(x['days'], 'day')}), "
         f"status {x['rag']}"
         for x in decisions
-    ] or ["- No gate decisions due in the next 30 days."]
+    ] or ["- No gate decisions or reviews due in the next 30 days."]
 
     lines += ["", "## Asks for leadership", ""]
     lines += [f"- {a}" for a in asks] or ["- No asks at this time."]

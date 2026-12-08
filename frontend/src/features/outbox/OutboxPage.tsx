@@ -30,6 +30,7 @@ import { ErrorState } from '../../components/ErrorState';
 import { LoadingState } from '../../components/LoadingState';
 import { PageHeader } from '../../components/PageHeader';
 import { SectionCard } from '../../components/SectionCard';
+import { plural } from '../../lib/format';
 import { EmailPreview } from '../drafts/DraftEditor';
 import { useOutbox, type OutboxMessage } from './api';
 import { AdaptiveCardPreview } from './AdaptiveCardPreview';
@@ -154,7 +155,7 @@ export function OutboxPage() {
       )}
       {q.data && q.data.length > 0 && (
         <>
-          <Subtitle2 as="h2">{q.data.length} messages</Subtitle2>
+          <Subtitle2 as="h2">{plural(q.data.length, 'message')}</Subtitle2>
           <DataTable label="Outbox list">
             <Table aria-label="Outbox messages" size="small">
               <TableHeader>

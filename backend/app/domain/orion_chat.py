@@ -265,8 +265,19 @@ def _readiness_messages(db: Session, user: User, t: Transition, gate: str) -> li
     check = compute_readiness_check(db, t, gate, user)
     blockers = sum(len(g.items) for g in check.blocking)
     text = f"{t.name} - {check.verdict_label}."
-    if blockers or check.critical_gaps:
-        text += f" {blockers} blocking item(s), {len(check.critical_gaps)} critical gaps/risks."
+    if check.key_only_mode:
+        # CR-05: only key deliverables and the fixed gate checks block; the rest are gaps
+        text += (
+            f" Key deliverables at {check.gate_short}: {check.key_done} of {check.key_total} done."
+        )
+        if blockers:
+            text += f" {blockers} item(s) block the gate."
+        if check.critical_gaps:
+            n = len(check.critical_gaps)
+            text += f" {n} critical gap{'s' if n != 1 else ''}/risk{'s' if n != 1 else ''} shown (they do not block)."
+    elif blockers or check.critical_gaps:
+        n = len(check.critical_gaps)
+        text += f" {blockers} blocking item(s), {n} critical gap{'s' if n != 1 else ''}/risk{'s' if n != 1 else ''}."
     return [ReadinessMessage(check=check), _text(text)]
 
 

@@ -389,7 +389,10 @@ def request_gate_approval(
     inputs = load_gate_inputs(db, transition, gate)
     result = rules.evaluate_verdict(inputs.ctx)
     if result.verdict == rules.VERDICT_NOT_READY:
-        reasons = [f"{b.item_id}: {b.reason}" for b in result.blocking]
+        # A missing key deliverable is already named by its hard reason ("Key deliverable missing:
+        # <title>"); do not list it a second time as "<id>: <status>" (CR-05).
+        key_ids = {k.item_id for k in result.key_missing}
+        reasons = [f"{b.item_id}: {b.reason}" for b in result.blocking if b.item_id not in key_ids]
         reasons += result.hard_reasons
         raise Conflict(
             f"Not ready for {GATE_SHORT[gate]}", reasons or ["Readiness verdict: Not ready"]

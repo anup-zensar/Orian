@@ -275,7 +275,10 @@ def test_compliance_is_irm_only_and_needs_design_effectiveness(client, headers, 
     assert _patch(client, headers, S45_035, {"status": "In review"}).status_code == 200
     res = _patch(client, headers, S45_035, {"status": "Compliant"}, user="U14")
     assert res.status_code == 409
-    assert any("design effectiveness" in r for r in res.json()["reasons"])
+    assert any(
+        "Design effectiveness Yes or N/A - set it in the item details" in r
+        for r in res.json()["reasons"]
+    )
     res = _patch(client, headers, S45_035, {"design_effectiveness": "Yes"}, user="U10")
     assert res.status_code == 403
     body = {"status": "Compliant", "design_effectiveness": "No"}

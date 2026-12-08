@@ -64,10 +64,22 @@ Verdict (:func:`evaluate_verdict`)
   would become conditions).
 * ``Ready``: nothing open and uncovered.
 The approval-chain status is NOT part of the verdict (it is a separate step).
+
+Key-only mode (CR-05, ``GateContext.key_only``; setting ``cfg.thresholds.gates.only_key_deliverables_block``)
+---------------------------------------------------------------------------------------------------------
+Only the blockers below stop a gate; every other open item shows as a gap and a warning but does not block:
+(a) key deliverables due AT the gate that are not done (A5), (b) the SG0 tier confirmation (AI flavours),
+(c) the approval chain at decision gates, (d) failed eval metrics at SG4_ATD (AI flavours), (e) the AtO
+extras, (f) the closure reasons (open conditions, actions, defects). Critical gaps and uncovered Compliance
+items no longer block (they stay listed in ``critical_gaps``). The verdict is ``Ready`` or ``Not ready``
+(never ``Ready with conditions``). "... with conditions" needs at least one condition; each condition is
+validated as before but conditions need not cover every open item. With ``key_only`` False (the default)
+nothing above changes.
 """
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 
 from app.rules.constants import GATE_ORDER, GATE_SHORT, LENSES, is_open_status
@@ -128,6 +140,8 @@ class GateContext:
     support_model_agreed: bool = True
     open_actions: int = 0
     open_defects: int = 0
+    # CR-05: only key deliverables (and the fixed gate checks) block a gate; see the module docstring
+    key_only: bool = False
 
 
 @dataclass(frozen=True)
@@ -270,6 +284,15 @@ def _key_missing_facts(ctx: GateContext) -> list[GateItemFact]:
     )
 
 
+def key_counts(ctx: GateContext) -> tuple[int, int]:
+    """(total, done) of the key deliverables DUE AT this gate that are in scope (CR-05): the same
+    population the key-missing rule looks at, done or not."""
+    mine = [
+        i for i in ctx.items if i.key_deliverable and i.due_gate == ctx.gate and _in_scope(ctx, i)
+    ]
+    return len(mine), sum(1 for i in mine if not is_open_status(i.status))
+
+
 def key_missing_reason(i: GateItemFact) -> str:
     return f"{KEY_MISSING_PREFIX}: {i.title or i.item_id}"
 
@@ -397,6 +420,9 @@ def evaluate_verdict(ctx: GateContext) -> VerdictResult:
     if ctx.gate_type == "decision" and ctx.open_conditions_due:
         warnings.append("Open condition(s) due by this gate: " + ", ".join(ctx.open_conditions_due))
 
+    if ctx.key_only:
+        return _key_only_verdict(ctx, facts, evals, critical, key_missing, hard_reasons, warnings)
+
     hard = bool(hard_reasons) or bool(evals)
     if ctx.gate_type in ("decision", "closure") and critical:
         hard = True
@@ -426,6 +452,58 @@ def evaluate_verdict(ctx: GateContext) -> VerdictResult:
         ],
         hard_reasons=hard_reasons,
         warnings=warnings,
+    )
+
+
+def _key_missing_items(key_missing: list[GateItemFact]) -> list[BlockingItem]:
+    return [
+        BlockingItem(
+            item_id=i.item_id,
+            lens=i.lens,
+            status=i.status,
+            gap_severity=i.gap_severity,
+            reason=key_missing_reason(i),
+        )
+        for i in key_missing
+    ]
+
+
+def _key_only_verdict(
+    ctx: GateContext,
+    facts: list[GateItemFact],
+    evals: list[FailedEval],
+    critical: list[GateItemFact],
+    key_missing: list[GateItemFact],
+    hard_reasons: list[str],
+    warnings: list[str],
+) -> VerdictResult:
+    """Verdict in key-only mode (CR-05): blockers are the missing key deliverables, failed evals at
+    AtD and the fixed gate checks (``hard_reasons``); other open items only give a warning."""
+    key_ids = {i.item_id for i in key_missing}
+    others = [i for i in facts if i.item_id not in key_ids]
+    blocking = _key_missing_items(key_missing) + [
+        BlockingItem(
+            item_id=e.metric_id,
+            lens="Technical",
+            status="Below target",
+            gap_severity=None,
+            reason=_eval_reason(e),
+        )
+        for e in evals
+    ]
+    if others:
+        warnings.append(
+            f"{len(others)} other open item(s) due by {_short(ctx.gate)} are not done - "
+            "they show as gaps and do not block"
+        )
+    not_ready = bool(hard_reasons) or bool(evals)
+    return VerdictResult(
+        verdict=VERDICT_NOT_READY if not_ready else VERDICT_READY,
+        blocking=blocking,
+        critical_gaps=[_to_blocking(i) for i in critical],
+        hard_reasons=hard_reasons,
+        warnings=warnings,
+        key_missing=_key_missing_items(key_missing),
     )
 
 
@@ -479,7 +557,7 @@ def _validate_conditions(
         elif GATE_ORDER[c.due_gate] <= gate_order:
             reasons.append(f"Condition due gate must be after {_short(ctx.gate)}")
     missing = [i for i in needed if i.item_id not in seen]
-    if missing:
+    if missing and not ctx.key_only:
         reasons.append(f"Open item(s) without a condition: {_ids(missing)}")
     return list(dict.fromkeys(reasons))
 
@@ -519,6 +597,16 @@ def validate_stage_review(
         reasons.append(tier)
     reasons.extend(key_missing_reason(i) for i in _key_missing_facts(ctx))
     facts = _blocking_facts(ctx)
+    if ctx.key_only:
+        if outcome == "Proceed":
+            if conditions:
+                reasons.append("Conditions can only be added with 'Proceed with conditions'")
+        else:
+            if not conditions:
+                reasons.append("No condition added - use Proceed")
+            needed = [i for i in facts if i.lens != "Compliance"]
+            reasons.extend(_validate_conditions(ctx, conditions, needed))
+        return RuleResult(not reasons, list(dict.fromkeys(reasons)))
     if outcome == "Proceed":
         if facts:
             reasons.append(_uncovered_summary(ctx, facts))
@@ -570,7 +658,7 @@ def validate_decision(
         reasons.extend(_closure_reasons(ctx))
         reasons.extend(key_missing_reason(i) for i in _key_missing_facts(ctx))
         facts = _blocking_facts(ctx)
-        if facts:
+        if facts and not ctx.key_only:
             reasons.append(_uncovered_summary(ctx, facts))
         if conditions:
             reasons.append("Conditions are not allowed at closure")
@@ -583,6 +671,19 @@ def validate_decision(
         reasons.extend(_ato_reasons(ctx))
     reasons.extend(key_missing_reason(i) for i in _key_missing_facts(ctx))
     facts = _blocking_facts(ctx)
+    if ctx.key_only:
+        reasons.extend(_eval_reason(e) for e in _eval_blockers(ctx))
+        if decision == "Approve":
+            if conditions:
+                reasons.append("Conditions can only be added with 'Approve with conditions'")
+        else:
+            if not conditions:
+                reasons.append("No condition added - use Approve")
+            needed = [
+                i for i in facts if i.lens != "Compliance" and i.gap_severity != ctx.critical_value
+            ]
+            reasons.extend(_validate_conditions(ctx, conditions, needed))
+        return RuleResult(not reasons, list(dict.fromkeys(reasons)))
     reasons.extend(_compliance_reasons(facts))
     for i in _critical_facts(ctx):
         if i.lens != "Compliance":
@@ -612,25 +713,38 @@ def carried_items(
     conditions: list[ConditionFact], item_done: dict[str, bool], gate: str
 ) -> list[CarriedItem]:
     """Items conditioned at an EARLIER gate than ``gate`` (``o(set_at_gate) < o(gate)``) whose condition
-    is Open, or whose condition is closed but the item is not done. Ordered by due gate then item id.
-    ``item_done`` maps playbook item id -> item is in a done status."""
+    is Open, or whose condition is closed but the item is not done. ONE row per item (CR-05): the open
+    condition if there is one, else the latest condition (later ``set_at_gate``, then higher condition
+    id). Ordered by due gate then item id. ``item_done`` maps playbook item id -> item is in a done
+    status."""
     gate_order = GATE_ORDER[gate]
-    out: list[CarriedItem] = []
+    chosen: dict[str, ConditionFact] = {}
     for c in conditions:
         if c.item_id is None or GATE_ORDER.get(c.set_at_gate, 99) >= gate_order:
             continue
-        done = bool(item_done.get(c.item_id, False))
-        if c.status != "Open" and done:
+        if c.status != "Open" and bool(item_done.get(c.item_id, False)):
             continue
-        out.append(
-            CarriedItem(
-                item_id=c.item_id,
-                condition_id=c.id,
-                set_at_gate=c.set_at_gate,
-                due_gate=c.due_gate,
-                owner_user_id=c.owner_user_id,
-                text=c.text,
-                item_done=done,
-            )
+        best = chosen.get(c.item_id)
+        if best is None or _condition_rank(c) > _condition_rank(best):
+            chosen[c.item_id] = c
+    out = [
+        CarriedItem(
+            item_id=item_id,
+            condition_id=c.id,
+            set_at_gate=c.set_at_gate,
+            due_gate=c.due_gate,
+            owner_user_id=c.owner_user_id,
+            text=c.text,
+            item_done=bool(item_done.get(item_id, False)),
         )
+        for item_id, c in chosen.items()
+    ]
     return sorted(out, key=lambda x: (GATE_ORDER.get(x.due_gate, 99), x.item_id))
+
+
+def _condition_rank(c: ConditionFact) -> tuple[int, int, int, str]:
+    """Open beats closed; then the later set-at gate; then the higher condition id, compared by its
+    number ("CON-1000" is later than "CON-999")."""
+    digits = re.search(r"(\d+)$", c.id or "")
+    number = int(digits.group(1)) if digits else -1
+    return (1 if c.status == "Open" else 0, GATE_ORDER.get(c.set_at_gate, -1), number, c.id)

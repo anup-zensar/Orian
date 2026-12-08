@@ -349,6 +349,19 @@ export function ConditionsTab({ transitionId }: TabProps) {
         <CloseConditionDialog
           transitionId={transitionId}
           condition={closing}
+          openItem={(() => {
+            const it = closing.item_id ? byId.get(closing.item_id) : undefined;
+            const done = [
+              'Complete',
+              'Compliant',
+              'Compliant with conditions',
+              'N/A',
+              'Not applicable',
+            ];
+            return it && !done.includes(it.status)
+              ? { item_id: it.item_id, status: optionLabel(itemStatusList(it.lens), it.status) }
+              : undefined;
+          })()}
           onClose={() => setClosing(null)}
         />
       )}

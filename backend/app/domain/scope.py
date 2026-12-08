@@ -652,7 +652,7 @@ def launch_assessment(db: Session, user: User, t: Transition) -> LaunchOut:
         action="Assessment launched",
         transition_id=t.id,
         after={**counts, "items": len(planned)},
-        note=f"{len(planned)} items created, {counts['total_applicable']} applicable",
+        note=f"{len(planned)} {'item' if len(planned) == 1 else 'items'} created, {counts['total_applicable']} applicable",
     )
     return LaunchOut(
         transition_id=t.id,

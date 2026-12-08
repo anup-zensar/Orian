@@ -29,6 +29,8 @@ function useAdminWrite<TIn, TOut>(
   method: 'POST' | 'PUT' | 'PATCH',
   path: (input: TIn) => string,
   body: (input: TIn) => unknown = (input) => input,
+  /** true: also refresh every non-admin query (the write changes readiness, gates, items ...). */
+  refreshAll = false,
 ) {
   const qc = useQueryClient();
   return useMutation({
@@ -36,6 +38,7 @@ function useAdminWrite<TIn, TOut>(
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['admin'] });
       invalidateReference(qc);
+      if (refreshAll) void qc.invalidateQueries();
     },
   });
 }
@@ -94,6 +97,7 @@ export const usePutThresholds = () =>
     'PUT',
     () => '/admin/thresholds',
     (thresholds) => ({ thresholds }),
+    true,
   );
 
 export const useCreateEvalMetric = () =>

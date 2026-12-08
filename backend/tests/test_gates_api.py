@@ -371,6 +371,10 @@ def test_request_approval_blocked_when_not_ready(client, headers):
     )
     assert res.status_code == 409
     assert any("S45-014" in r for r in res.json()["reasons"])
+    # CR-05: each missing key deliverable is named once ("Key deliverable missing: ..."), not twice
+    reasons = res.json()["reasons"]
+    assert not any(r.startswith("FW-008:") or r.startswith("FW-035:") for r in reasons)
+    assert sum(r.startswith("Key deliverable missing:") for r in reasons) == 2
     assert (
         client.post(
             f"{API}/transitions/{FLAGSHIP}/gates/SG4_ATD/request-approval",

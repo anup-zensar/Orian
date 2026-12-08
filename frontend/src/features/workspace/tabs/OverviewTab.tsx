@@ -134,10 +134,10 @@ function LensCards({ detail }: { detail: TransitionDetail }) {
               <Badge appearance="outline">{l.in_progress} in progress</Badge>
               <Badge appearance="outline">{l.not_started} not started</Badge>
               <Badge appearance="outline" color={l.open_gaps ? 'danger' : 'informative'}>
-                {l.open_gaps} gaps
+                {plural(l.open_gaps, 'gap')}
               </Badge>
               <Badge appearance="outline" color={l.critical_gaps ? 'danger' : 'informative'}>
-                {l.critical_gaps} critical gaps/risks
+                {plural(l.critical_gaps, 'critical gap/risk', 'critical gaps/risks')}
               </Badge>
             </div>
             <Caption1>{l.question}</Caption1>

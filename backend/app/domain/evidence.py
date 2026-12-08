@@ -13,10 +13,11 @@ from __future__ import annotations
 
 import mimetypes
 import re
+import threading
 from pathlib import PurePosixPath
 from typing import BinaryIO
 
-from sqlalchemy import func, select
+from sqlalchemy import event, func, select
 from sqlalchemy.orm import Session
 
 from app import clock
@@ -36,6 +37,43 @@ EVIDENCE_FIELDS = ("transition_item_id", "title", "type", "url", "file_path", "t
 REVIEW_FIELDS = ("status", "reviewed_by", "reviewed_at", "review_note")
 _CHUNK = 1024 * 1024
 _URL_RE = re.compile(r"https?://\S+", re.IGNORECASE)
+
+
+# --- evidence ids ---------------------------------------------------------------------------------
+# A plain Lock, not an RLock: the session that took it may end its transaction on ANOTHER thread
+# (FastAPI closes the request session in its thread pool after an error), and only a plain Lock may be
+# released by a different thread. Re-entrancy is handled per session by the ``_LOCK_KEY`` flag.
+_ID_LOCK = threading.Lock()
+_LOCK_KEY = "evidence_id_lock"
+_LOCK_TIMEOUT_S = 30.0  # never wait forever: a stuck upload must not hang every later one
+
+
+def new_evidence_id(db: Session) -> str:
+    """Next ``EVD-nnn`` id, safe for two uploads at the same moment.
+
+    ``next_id`` is max+1, so two requests that read the table before either commits would pick the
+    same id (HTTP 500, UNIQUE constraint failed: evidence.id). Uvicorn runs sync endpoints in a thread
+    pool of ONE process with SQLite, so a process-wide lock is enough and keeps the stored file and
+    the audit event intact (a retry after IntegrityError would have to roll both back). The lock is
+    taken here and released when this session's transaction ends (commit, rollback or close - from
+    whichever thread ends it), so the next caller reads the table only after the previous evidence row
+    is committed. It is taken once per session. If it cannot be taken within ``_LOCK_TIMEOUT_S`` the
+    request gets a 409 "try again" instead of waiting forever. Use it for EVERY Evidence row created.
+    """
+    if not db.info.get(_LOCK_KEY):
+        if not _ID_LOCK.acquire(timeout=_LOCK_TIMEOUT_S):
+            raise Conflict(
+                "Another evidence upload is being saved",
+                ["Please try again in a moment"],
+            )
+        db.info[_LOCK_KEY] = True
+    return next_id(db, Evidence.id, "EVD-")
+
+
+@event.listens_for(Session, "after_transaction_end")
+def _release_id_lock(session: Session, transaction) -> None:
+    if transaction.parent is None and session.info.pop(_LOCK_KEY, False):
+        _ID_LOCK.release()
 
 
 # --- helpers --------------------------------------------------------------------------------------
@@ -199,7 +237,7 @@ def add_evidence(
         stored_path = saved["path"]
 
     evidence = Evidence(
-        id=next_id(db, Evidence.id, "EVD-"),
+        id=new_evidence_id(db),
         transition_id=transition.id,
         transition_item_id=item.id if item else None,
         title=title,

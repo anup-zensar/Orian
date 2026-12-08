@@ -43,10 +43,7 @@ def test_no_match_is_invalid_and_names_the_keywords():
     out = _check(title="Holiday photos", file_name="beach.pdf")
     assert out["verdict"] == "invalid"
     assert out["reason"].startswith('Orion could not match this to "Solution Architecture Document')
-    assert "none of:" in out["reason"] and "SAD" in out["reason"]
-    assert (
-        out["reason"].count(",") >= 1 and "Rename it or attach the right document." in out["reason"]
-    )
+    assert "Try a title or file name with: SAD, HLD." in out["reason"]
 
 
 def test_no_item_is_valid_with_note():

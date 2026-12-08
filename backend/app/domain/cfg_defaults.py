@@ -39,6 +39,8 @@ DEFAULT_THRESHOLDS: dict[str, Any] = {
     "default_pricing_basis": "Fixed (contract)",
     "default_horizon_years": 5,
     "default_growth_pct": 0,
+    # CR-05: True = only key deliverables (and the fixed gate checks) block a gate
+    "gates": {"only_key_deliverables_block": True},
 }
 
 DEFAULT_MOCK_APPROVER: dict[str, str] = {

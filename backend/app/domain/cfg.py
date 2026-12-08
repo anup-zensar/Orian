@@ -613,6 +613,11 @@ def thresholds(db: Session) -> dict[str, Any]:
     return _merge(merged, {})
 
 
+def only_key_deliverables_block(db: Session) -> bool:
+    """CR-05: True = only key deliverables (and the fixed gate checks) block a gate."""
+    return bool(thresholds(db)["gates"]["only_key_deliverables_block"])
+
+
 def rag_thresholds(db: Session) -> RagThresholds:
     rag = thresholds(db)["rag"]
     return RagThresholds(

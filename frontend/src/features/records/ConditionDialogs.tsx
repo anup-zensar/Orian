@@ -9,6 +9,8 @@ import {
   DialogTitle,
   Field,
   Input,
+  MessageBar,
+  MessageBarBody,
   Select,
   Textarea,
 } from '@fluentui/react-components';
@@ -121,6 +123,8 @@ export function CreateConditionDialog(props: {
 export function CloseConditionDialog(props: {
   transitionId: string;
   condition: ConditionRow;
+  /** The checklist item of the condition when it is not done yet: the dialog warns about it. */
+  openItem?: { item_id: string; status: string };
   onClose: () => void;
 }) {
   const patch = usePatchCondition(props.transitionId);
@@ -143,6 +147,16 @@ export function CloseConditionDialog(props: {
       <FormFull>
         <span>{props.condition.text}</span>
       </FormFull>
+      {props.openItem && (
+        <FormFull>
+          <MessageBar intent="warning">
+            <MessageBarBody>
+              {props.openItem.item_id} is still {props.openItem.status}. Closing the condition does
+              not complete the item.
+            </MessageBarBody>
+          </MessageBar>
+        </FormFull>
+      )}
       <FormFull>
         <Field label="Closing note" required>
           <Textarea value={note} onChange={(_, d) => setNote(d.value)} rows={3} />

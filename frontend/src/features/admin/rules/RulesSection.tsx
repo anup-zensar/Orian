@@ -10,6 +10,7 @@ import {
 import { DirtyGuard, Intro } from '../peopleRulesUi';
 import { ChainsPanel } from './ChainsPanel';
 import { EvalPanel } from './EvalPanel';
+import { GateRulesPanel } from './GateRulesPanel';
 import { RemindersPanel } from './RemindersPanel';
 import { ThresholdsPanel } from './ThresholdsPanel';
 import { TieringPanel } from './TieringPanel';
@@ -22,6 +23,7 @@ interface PanelDef {
 
 const PANELS: PanelDef[] = [
   { key: 'tiering', title: 'Tiering', render: () => <TieringPanel /> },
+  { key: 'gates', title: 'Gate rules', render: () => <GateRulesPanel /> },
   { key: 'rag', title: 'RAG thresholds', render: () => <ThresholdsPanel /> },
   { key: 'reminders', title: 'Reminder rules', render: () => <RemindersPanel /> },
   { key: 'chains', title: 'Approval chains', render: () => <ChainsPanel /> },
@@ -44,16 +46,17 @@ const useStyles = makeStyles({
   },
 });
 
-/** Admin section 6: the numbers, wording and chains the workflow rules read. One page, five panels. */
+/** Admin section 6: the numbers, wording and chains the workflow rules read. One page, six panels. */
 export function RulesSection() {
   const s = useStyles();
   return (
     <DirtyGuard>
       <div className={s.page}>
         <Intro>
-          Change the tiering questions, the Red / Amber / Green numbers, reminder timings, approval
-          chains and evaluation targets. Thresholds apply immediately; chains and targets apply to
-          new transitions. The rules themselves stay in the framework and are not changed here.
+          Change the tiering questions, the gate rule, the Red / Amber / Green numbers, reminder
+          timings, approval chains and evaluation targets. Thresholds apply immediately; chains and
+          targets apply to new transitions. The rules themselves stay in the framework and are not
+          changed here.
         </Intro>
         <Accordion className={s.accordion} multiple collapsible>
           {PANELS.map((p) => (

@@ -8,7 +8,7 @@ on the item's lens.
 
 from __future__ import annotations
 
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from app.access import ensure_transition_role, transition_denial
@@ -105,16 +105,23 @@ class _Context:
                 )
             ).all()
         }
-        self.evidence_count: dict[int, int] = dict(
-            db.execute(
-                select(Evidence.transition_item_id, func.count())
-                .where(
-                    Evidence.transition_id == transition.id,
-                    Evidence.transition_item_id.is_not(None),
-                )
-                .group_by(Evidence.transition_item_id)
-            ).all()
-        )
+        # one grouped query: all records per item and how many of them are Accepted ("Validated")
+        self.evidence_count: dict[int, int] = {}
+        self.evidence_validated: dict[int, int] = {}
+        for item_pk, total, accepted in db.execute(
+            select(
+                Evidence.transition_item_id,
+                func.count(),
+                func.sum(case((Evidence.status == "Accepted", 1), else_=0)),
+            )
+            .where(
+                Evidence.transition_id == transition.id,
+                Evidence.transition_item_id.is_not(None),
+            )
+            .group_by(Evidence.transition_item_id)
+        ).all():
+            self.evidence_count[item_pk] = total
+            self.evidence_validated[item_pk] = int(accepted or 0)
         self.open_condition: dict[int, tuple[int, str]] = {}  # item -> (due order, condition id)
         for cond in db.scalars(
             select(Condition)
@@ -256,6 +263,7 @@ def _item_out(
         depends_on=list(item.depends_on or []),
         blocked_by=item_rules.blocked_by(item.depends_on or [], ctx.status_by_item),
         evidence_count=ctx.evidence_count.get(item.id, 0),
+        evidence_validated=ctx.evidence_validated.get(item.id, 0),
         open_condition_id=cond[1] if cond else None,
         exception_ref=exc.ref if exc else None,
         exception_status=exception_status(ctx.db, exc) if exc else None,

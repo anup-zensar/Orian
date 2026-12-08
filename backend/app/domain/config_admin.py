@@ -334,8 +334,11 @@ def _refuse(detail: str, reasons: list[str]) -> None:
 
 def _used_by_conflict(what: str, n: int) -> Conflict:
     return Conflict(
-        f"Used by {n} transitions - deactivate instead",
-        [f"{what} is used by {n} transitions - deactivate it instead of deleting it"],
+        f"Used by {n} {'transition' if n == 1 else 'transitions'} - deactivate instead",
+        [
+            f"{what} is used by {n} {'transition' if n == 1 else 'transitions'} - "
+            "deactivate it instead of deleting it"
+        ],
     )
 
 
@@ -620,7 +623,9 @@ def delete_checklist(db: Session, user: User, code: str) -> None:
     )
     reasons = []
     if items:
-        reasons.append(f"It still has {items} items - deactivate the checklist instead")
+        reasons.append(
+            f"It still has {items} {'item' if items == 1 else 'items'} - deactivate the checklist instead"
+        )
     listing = _types_listing(db, code)
     if listing:
         reasons.append(f"Listed by transition types: {', '.join(listing)}")
@@ -919,7 +924,8 @@ def _check_critical_kept(
         now = kept.get(value)
         if now is None or not now.active:
             reasons.append(
-                f"'{value}' is the critical severity and {used[value]} gaps hold it: "
+                f"'{value}' is the critical severity and {used[value]} "
+                f"{'gap holds' if used[value] == 1 else 'gaps hold'} it: "
                 "only its label can change (or move the critical flag to another value)"
             )
     return reasons
@@ -1372,7 +1378,7 @@ def update_user(db: Session, actor: User, user_id: str, body: dto.UserUpdateIn) 
         if slots:
             names = ", ".join(t.id for t in slots[:5])
             reasons.append(
-                f"{row.name} is assigned on {len(slots)} open transitions ({names}): "
+                f"{row.name} is assigned on {len(slots)} open {'transition' if len(slots) == 1 else 'transitions'} ({names}): "
                 "give those transitions to someone else (Deactivate and reassign) before changing the role"
             )
     if "role" in changes:
@@ -1403,7 +1409,7 @@ def deactivate_user(
         raise BadRequest(
             "Choose who takes over",
             [
-                f"{row.name} is assigned on {len(slots)} open transitions: "
+                f"{row.name} is assigned on {len(slots)} open {'transition' if len(slots) == 1 else 'transitions'}: "
                 "pick a replacement with the same role"
             ],
         )
@@ -1541,6 +1547,10 @@ def put_tiering(db: Session, user: User, body: dto.TieringConfigIn) -> None:
 def put_thresholds(db: Session, user: User, body: dto.ThresholdsIn) -> None:
     """Save the RAG numbers and the other thresholds; applies to all active transitions at once."""
     doc = body.thresholds.model_dump()
+    if "gates" not in body.thresholds.model_fields_set:
+        # CR-05: an older client that does not send the gate rule keeps the stored value (it must not
+        # silently switch "only key deliverables block a gate" back on).
+        doc["gates"] = dict(cfg.thresholds(db).get("gates") or doc["gates"])
     reasons = check_thresholds(
         doc,
         cfg.tier_numbers(db),

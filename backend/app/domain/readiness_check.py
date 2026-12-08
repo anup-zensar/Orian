@@ -290,6 +290,7 @@ def load_gate_inputs(db: Session, transition: Transition, gate: str) -> GateInpu
         unevaluated_evals=unevaluated,
         ai_flavour=ai,
         tier_confirmed=(not ai) or (transition.tier_status == "Confirmed"),
+        key_only=cfg.only_key_deliverables_block(db),
         chain_status=chain.status if chain is not None else None,
         chain_pending_step=pending_step,
         **extra,
@@ -512,9 +513,10 @@ def compute_readiness_check(
     elif inputs.chain is not None and inputs.chain.status in ("Pending", "Approved"):
         denied = f"An approval request is already {inputs.chain.status.lower()} for {short}"
     elif result.verdict == rules.VERDICT_NOT_READY:
-        denied = (
-            f"Not ready for {short}: {len(result.blocking) + len(other_hard)} blocker(s) remain"
-        )
+        # Each blocking item and each missing key deliverable counts once (a key deliverable covered
+        # by a condition is not in ``blocking`` but still blocks - A5).
+        blocker_ids = {b.item_id for b in result.blocking} | {k.item_id for k in result.key_missing}
+        denied = f"Not ready for {short}: {len(blocker_ids) + len(other_hard)} blocker(s) remain"
     elif not has_perm(user.role, Perm.SEND_DRAFTS):
         denied = DENIAL_REASONS[Perm.SEND_DRAFTS]
     else:
@@ -548,6 +550,7 @@ def compute_readiness_check(
     )
 
     warnings = list(result.warnings)
+    key_total, key_done = rules.key_counts(ctx)
     return ReadinessCheckOut(
         gate=gate,
         gate_short=short,
@@ -562,6 +565,10 @@ def compute_readiness_check(
         blocking=groups,
         critical_gaps=[ref(b) for b in result.critical_gaps],
         key_missing=[ref(b) for b in result.key_missing],
+        key_total=key_total,
+        key_done=key_done,
+        key_only_mode=ctx.key_only,
+        other_checks=other_hard,
         open_conditions=open_conditions,
         carried_items=carried,
         pending_exceptions=pending_exceptions,

@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, Field, StringConstraints
+from pydantic import BaseModel, Field, StrictBool, StringConstraints
 
 from app.schemas.admin import PlaybookItemAdminOut
 
@@ -598,6 +598,14 @@ class DashboardThresholdsDoc(BaseModel):
     recent_activity_limit: int = Field(ge=1, le=100)
 
 
+class GatesThresholdsDoc(BaseModel):
+    """CR-05: ``only_key_deliverables_block`` True = only key deliverables (and the fixed gate checks
+    such as the approval chain, tier and closure rules) stop a gate; other open items show as gaps.
+    """
+
+    only_key_deliverables_block: StrictBool = True
+
+
 class ThresholdsDoc(BaseModel):
     """``cfg.thresholds``. Guardrail: amber is not stricter than red."""
 
@@ -611,6 +619,7 @@ class ThresholdsDoc(BaseModel):
     default_pricing_basis: Text80
     default_horizon_years: int = Field(ge=1, le=30)
     default_growth_pct: float = Field(ge=-100, le=1000)
+    gates: GatesThresholdsDoc = Field(default_factory=GatesThresholdsDoc)
 
 
 class ThresholdsOut(BaseModel):

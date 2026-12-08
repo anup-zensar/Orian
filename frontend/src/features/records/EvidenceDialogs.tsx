@@ -2,6 +2,7 @@ import { ReturnFocusDialog } from '../../components/ReturnFocusDialog';
 import { useState } from 'react';
 import {
   Button,
+  Caption1,
   DialogActions,
   DialogBody,
   DialogContent,
@@ -12,6 +13,7 @@ import {
   Select,
   Textarea,
   Toast,
+  ToastBody,
   ToastTitle,
   useToastController,
 } from '@fluentui/react-components';
@@ -73,6 +75,13 @@ export function AddEvidenceDialog(props: {
                 ? `Orion rejected the evidence: ${ev.review_note ?? 'it did not match the item'}`
                 : `Orion validated ${ev.title}`}
             </ToastTitle>
+            {!rejected && itemId && (
+              <ToastBody>
+                {props.items?.find((i) => i.item_id === itemId)?.lens === 'Compliance'
+                  ? `Next: set Design effectiveness, then set ${itemId} to Compliant (Assessment tab).`
+                  : `Next: set ${itemId} to Completed (Assessment or Gates tab).`}
+              </ToastBody>
+            )}
           </Toast>,
           { intent: rejected ? 'warning' : 'success', timeout: 6000 },
         );
@@ -110,11 +119,19 @@ export function AddEvidenceDialog(props: {
               <FormFull>
                 <ItemSelect
                   label="Checklist item"
-                  items={props.items}
+                  items={props.items?.filter(
+                    (i) => i.applicability !== 'Not applicable' || i.item_id === itemId,
+                  )}
                   value={itemId}
                   onChange={setItemId}
                   emptyLabel="General evidence (no item)"
                 />
+                {!itemId && (
+                  <Caption1>
+                    Not linked to a checklist item - the item will still show 'Needs evidence'. Pick
+                    the item if this evidence is for one.
+                  </Caption1>
+                )}
               </FormFull>
               {needs === 'file' && (
                 <Field label="Add as">

@@ -17,7 +17,7 @@ from app.domain.metrics import TransitionMetrics, compute_metrics, decision_phra
 from app.domain.transitions import filter_transitions, my_transitions
 from app.errors import NotFound
 from app.models import Transition, User
-from app.rules.constants import GATE_ORDER, GATE_SHORT
+from app.rules.constants import GATE_ORDER, GATE_SHORT, is_open_status
 from app.rules.rag import AMBER, RED
 from app.schemas.orion import InsightOut, InsightsOut
 from app.schemas.transitions import TransitionFilters
@@ -47,6 +47,20 @@ def _gap_items(db: Session, m: TransitionMetrics) -> list[dict[str, Any]]:
     ]
 
 
+def _key_missing(m: TransitionMetrics) -> int:
+    """Key deliverables due at the current gate that are not done (CR-05; the gate rule's own population)."""
+    t = m.transition
+    return sum(
+        1
+        for i in m.items
+        if i.key_deliverable
+        and i.due_gate == t.current_gate
+        and i.applicability == "Applies"
+        and is_open_status(i.status)
+        and not (t.current_gate == "SG3" and i.lens == "Compliance")  # not evaluated at SG3 (A-12)
+    )
+
+
 def _transition_facts(db: Session, m: TransitionMetrics) -> dict[str, Any]:
     t = m.transition
     lens, pct = m.lowest_lens()
@@ -62,6 +76,8 @@ def _transition_facts(db: Session, m: TransitionMetrics) -> dict[str, Any]:
         "launched": m.launched,
         "overall_readiness": m.readiness.overall,
         "critical_gaps": m.critical_gaps,
+        "key_only": cfg.only_key_deliverables_block(db),
+        "key_missing": _key_missing(m),
         "open_gaps": m.open_gaps,
         "lowest_lens": lens,
         "lowest_lens_pct": pct,

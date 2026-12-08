@@ -5,6 +5,7 @@ import { LoadingState } from '../../../components/LoadingState';
 import { SectionCard } from '../../../components/SectionCard';
 import { useGates, useReadiness } from '../../gates/api';
 import { useOptionLabel } from '../../reference/options';
+import { MODULE_LINKS } from '../../gates/moduleLink';
 import { useItems, useOverviewConditions, useOverviewExceptions, useOverviewRisks } from '../api';
 
 const MAX_ROWS = 8;
@@ -96,13 +97,42 @@ export function NeedsAttentionCard({
   const sorted = LENS_ORDER.flatMap((lens) => next.filter((n) => n.lens === lens));
   const shown = sorted.slice(0, MAX_ROWS);
 
-  const attn = (key: string, to: string, label: string, detail: string) => (
+  const validatedById = new Map(
+    (items.data?.items ?? []).map((i) => [i.item_id, i.evidence_validated ?? 0]),
+  );
+  const lensById = new Map((items.data?.items ?? []).map((i) => [i.item_id, i.lens]));
+  const moduleById = new Map((items.data?.items ?? []).map((i) => [i.item_id, i.linked_module]));
+  const attn = (key: string, to: string, label: string, detail: string, keyItemId?: string) => (
     <li key={key} className={s.row}>
       <Badge appearance="filled" color="danger" shape="rounded">
         {label}
       </Badge>
       <div className={`${s.text} ${s.wrap}`}>
         <AppLink to={to}>{detail}</AppLink>
+        {keyItemId && MODULE_LINKS[moduleById.get(keyItemId) ?? ''] && (
+          <Caption1>
+            <AppLink to={`${base}/${MODULE_LINKS[moduleById.get(keyItemId) ?? ''].tab}`}>
+              {MODULE_LINKS[moduleById.get(keyItemId) ?? ''].label}
+            </AppLink>
+          </Caption1>
+        )}
+        {keyItemId && !MODULE_LINKS[moduleById.get(keyItemId) ?? ''] && (
+          <Caption1>
+            {(validatedById.get(keyItemId) ?? 0) > 0 && (
+              <Badge size="small" appearance="tint" color="success">
+                {lensById.get(keyItemId) === 'Compliance'
+                  ? 'Evidence attached · mark Compliant'
+                  : 'Evidence attached · mark Completed'}
+              </Badge>
+            )}{' '}
+            <AppLink
+              to={`${base}/evidence?item=${encodeURIComponent(keyItemId)}&new=1`}
+              ariaLabel={`Add evidence for ${keyItemId}`}
+            >
+              Add evidence
+            </AppLink>
+          </Caption1>
+        )}
       </div>
     </li>
   );
@@ -139,6 +169,7 @@ export function NeedsAttentionCard({
                   `${base}/assessment?item=${encodeURIComponent(k.item_id)}`,
                   'Key deliverable',
                   `${k.item_id} ${k.title}`,
+                  k.item_id,
                 ),
               )}
               {keyOpen.map((k) =>
@@ -147,6 +178,7 @@ export function NeedsAttentionCard({
                   `${base}/assessment?item=${encodeURIComponent(k.item_id)}`,
                   'Key deliverable',
                   `${k.item_id} ${k.title}`,
+                  k.item_id,
                 ),
               )}
               {open.map((c) =>

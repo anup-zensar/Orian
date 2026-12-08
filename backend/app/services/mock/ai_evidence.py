@@ -84,6 +84,24 @@ def _item_words(item_title: str, keywords: str) -> list[str]:
     return words
 
 
+def _short_keywords(keywords: str) -> list[str]:
+    """Keywords that are exactly two letters (IP, DR, KT): too short for ``significant_words``, so
+    they count only as a whole token of the title / file name (``ip`` inside ``ship`` never does).
+    """
+    found: list[str] = []
+    for part in re.split(r"[,;]", keywords or ""):
+        part = part.strip()
+        if len(part) == 2 and part.isalpha() and part.lower() not in found:
+            found.append(part.lower())
+    return found
+
+
+def _keyword_hint(keywords: str, item_title: str) -> str:
+    """What to put in the title, in the words the item's keywords use (at most 4)."""
+    parts = [p.strip() for p in re.split(r"[,;]", keywords or "") if p.strip()]
+    return ", ".join(parts[:4]) or item_title
+
+
 def _extension(name: str | None) -> str:
     return PurePosixPath((name or "").replace("\\", "/")).suffix.lower()
 
@@ -128,6 +146,7 @@ def validate_evidence(
     have = {_stem(w) for w in significant_words(haystack)}
     all_tokens = {_stem(w.lower()) for w in _WORD_RE.findall(haystack)}
     hits = [w for w in wanted if _stem(w) in have]
+    hits += [w for w in _short_keywords(item_keywords or "") if w in all_tokens and w not in hits]
     phrases = [
         " ".join(p) for p in _phrases(item_keywords or "") if all(t in all_tokens for t in p)
     ]
@@ -137,11 +156,11 @@ def validate_evidence(
             "verdict": "valid",
             "reason": f'Matches "{item_title}": mentions {_show(shown_hits)}.{note}',
         }
-    shown = _show(wanted[:4]) or (item_title or "")
+    hint = _keyword_hint(item_keywords or "", item_title or "")
     return {
         "verdict": "invalid",
         "reason": (
-            f'Orion could not match this to "{item_title}": the title or file name mentions none '
-            f"of: {shown}. Rename it or attach the right document.{note}"
+            f'Orion could not match this to "{item_title}". Try a title or file name with: '
+            f"{hint}.{note}"
         ),
     }

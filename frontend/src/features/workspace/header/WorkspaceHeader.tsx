@@ -30,6 +30,7 @@ import { useOrionPanel } from '../../orion/panelContext';
 import { useUpdateTransition } from '../../intake/api';
 import { useSetAutonomous } from '../api';
 import { GateStepper } from './GateStepper';
+import { KeyDeliverablesBox } from './KeyDeliverablesBox';
 
 const useStyles = makeStyles({
   root: {
@@ -204,7 +205,7 @@ export function WorkspaceHeader({ detail }: { detail: TransitionDetail }) {
         </div>
       </div>
 
-      <GateStepper gates={detail.gates} />
+      <GateStepper gates={detail.gates} closed={detail.status === 'Closed'} />
 
       <div className={s.facts}>
         <div className={s.fact}>
@@ -214,14 +215,17 @@ export function WorkspaceHeader({ detail }: { detail: TransitionDetail }) {
           </span>
         </div>
         <RagChip
+          label={detail.status === 'Closed' ? 'Closed' : undefined}
           rag={
             // A just-launched assessment is "Not started", not an alarm (nothing done or in progress).
-            detail.assessment_launched &&
-            detail.lenses.every((l) => l.done === 0 && l.in_progress === 0)
+            detail.status === 'Closed' ||
+            (detail.assessment_launched &&
+              detail.lenses.every((l) => l.done === 0 && l.in_progress === 0))
               ? 'Grey'
               : toRag(detail.rag)
           }
         />
+        <KeyDeliverablesBox detail={detail} />
         <div className={s.fact}>
           <Caption1>Next decision</Caption1>
           {detail.next_decision_date ? (

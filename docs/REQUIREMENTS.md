@@ -89,9 +89,13 @@ Real SSO (Entra ID), real Microsoft Graph / ServiceNow / Confluence / SharePoint
 | View all transitions, control tower | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Create transition (intake) | ✓ | ✓ | – | – | – | – | – | ✓ |
 | Confirm tier | ✓ (propose) | – | – | – | – | ✓ (confirm) | – | – |
-| Confirm scope / applicability, mark N/A | ✓ | – | – | – | – | – | – | – |
-| Update Business/Technical item status | ✓ | ✓ | ✓ | ✓ | – | – | – | – |
-| Update Compliance item status + DE | – | – | – | – | – | ✓ | – | – |
+| Confirm scope / applicability (all lenses) | ✓ | – | – | – | – | – | – | – |
+| Mark N/A / include again (A-106): Business | ✓ | ✓ | – | ✓ | – | – | – | – |
+| Mark N/A / include again (A-106): Technical | ✓ | ✓ | ✓ | ✓ | – | – | – | – |
+| Mark N/A / include again (A-106): Compliance | ✓ | – | – | ✓ | – | ✓ | – | – |
+| Update Business item status | ✓ | ✓ | – | ✓ | – | – | – | – |
+| Update Technical item status | ✓ | ✓ | ✓ | ✓ | – | – | – | – |
+| Update Compliance item status + DE (A-106; the IRM is the expected owner, the OLM and OR focal may also set it) | ✓ | – | – | ✓ | – | ✓ | – | – |
 | Upload/link evidence | ✓ | ✓ | ✓ | ✓ | – | ✓ | – | – |
 | Validate/reject evidence | Orion agent (automatic on upload; nobody validates by hand). The API-only manual review endpoint is an audited override: ✓ (B/T) for OR focal, ✓ (C) for IRM | | | | | | | |
 | Create/close actions | ✓ | ✓ | ✓ | ✓ | – | ✓ | – | – |
@@ -104,7 +108,7 @@ Real SSO (Entra ID), real Microsoft Graph / ServiceNow / Confluence / SharePoint
 | Send Orion drafts (assistive mode) | ✓ | – | – | – | – | – | – | – |
 | Admin configuration, demo controls | – | – | – | – | – | – | – | ✓ |
 
-Unauthorised actions: hide or disable the control in the UI with a tooltip ("Only IRM can set compliance status"), and return `403` from the API.
+Unauthorised actions: hide or disable the control in the UI with a tooltip ("Only IRM, OLM or the OR focal can set compliance status"), and return `403` from the API.
 
 ---
 
@@ -304,9 +308,9 @@ Compute live; never store RAG.
 ### 7.5 Status rules (BR-030 MUST)
 - Business/Technical statuses: `Not started, In progress, Complete, Gap, N/A`. Compliance: `Not started, In review, Compliant, Compliant with conditions, Non-compliant, Not applicable`.
 - Setting `Gap` / `Non-compliant` requires `gap_severity` and a note.
-- Setting `N/A` / `Not applicable` requires a reason; only the OR focal (B/T) or IRM (C) can do it.
+- Setting `N/A` / `Not applicable` requires a reason; who may do it follows the lens edit rights (A-106): Business PM, OLM or OR focal; Technical the same plus the Architect; Compliance IRM, OLM or OR focal. The item owner may still update the status of a Business/Technical item they own.
 - `Compliant with conditions` requires creating a Condition (owner, due gate, text).
-- Compliance items carry **design effectiveness** (`–, Yes, No, N/A`); `Compliant` requires DE = Yes or N/A.
+- Compliance items carry **design effectiveness** (`–, Yes, No, N/A`); `Compliant` requires DE = Yes or N/A. The API answers 409 "'Compliant' needs Design effectiveness Yes or N/A - set it in the item details (Assessment tab, expand the row)"; the **Design effectiveness** select is only in the expanded item row on the Assessment tab (also for the Compliance key deliverables FW-012, FW-014, FW-070).
 - **Eval metrics (AI flavours):** a failed eval metric (result present and not meeting the tier target) counts as an open **Technical** blocker at `SG4_ATD` in the readiness check and decision rules (shown as "Eval metric below target: <metric> <result> vs <target>"). Metrics without a result are listed as "not yet evaluated" (warning, not blocking).
 - **Linked modules:** items with `linked_module = OCET` (`FW-008`, `S45-006`) move to `Complete` automatically when the OCET version is **Approved**; items linked to `SUPPORT_MODEL` (`FW-027`–`FW-035`, Support Model sheet items) move to `Complete` when the support model is **Agreed**. Actor type = `Workflow rule`. This is a deterministic workflow outcome of a human approval, not an AI decision.
 - Every change writes an AuditEvent with before/after.
@@ -328,7 +332,16 @@ Compute live; never store RAG.
 6. **Return**: always allowed; requires a note; chain is cancelled.
 7. **AtO extra rules** (from the Framework / client): no `Open` hypercare defects with priority P1/P2; hypercare issue tracker exists (≥1 defect record or explicit "no defects" confirmation); all AtD conditions closed or re-conditioned with IRM agreement; OCET Approved; support model Agreed.
 8. **Closure** (`CLOSURE`): `Close` only if no open conditions, no open actions, no open defects and all carried items are done. **No conditions allowed at closure.** `Return` otherwise.
-9. **Carried items:** open items from earlier gates that were conditioned are listed on every later gate page ("Carried from SG3: S3-019 stress test – owner Asha – due AtD").
+9. **Carried items:** open items from earlier gates that were conditioned are listed on every later gate page ("Carried from SG3: S3-019 stress test – owner Asha – due AtD"). One row per item (CR-05): the open condition if there is one, otherwise the latest condition (later set-at gate, then higher condition id).
+
+**Key-deliverables-only mode (CR-05).** Admin setting "Only key deliverables block a gate" (`cfg.thresholds.gates.only_key_deliverables_block`, default ON). The rules above are the full rules (setting OFF). With the setting ON:
+- Only these block a gate: a key deliverable due AT the gate that is not done, and the fixed checks: SG0 tier confirmed (AI flavours), the approval chain at AtD / AtO, failed eval metrics at AtD, the AtO extras (item 7) and the closure reasons (item 8).
+- Every other open item, open Critical gap and uncovered Compliance item is still listed (Gaps tab, readiness `critical_gaps`, and a warning "<n> other open item(s) due by <gate> are not done - they show as gaps and do not block") but does not block.
+- Conditions are optional. `Proceed` and `Approve` work with other items open. `Proceed with conditions` and `Approve with conditions` need at least one condition (the dialog says "Add at least one condition. Conditions are optional for this gate - to add none, choose Proceed instead." / "... choose Approve instead.") (409 "No condition added - use Proceed" / "... use Approve"); each condition is still validated but need not cover every open item. Closure allows no conditions as before.
+- The verdict is only `Ready for <gate>` or `Not ready` (no "Ready with conditions"). `blocking` holds only the missing key deliverables (plus failed evals at AtD).
+- Every stage gate (SG0 to SG6) has at least one key deliverable (A5); Closure has no checklist items, so it has none.
+- Insight and report wording follows the mode (full-check fixes, A-146): with the setting ON a critical gap does not block, so Orion insights say "<n> critical gap/risk open" and, when key deliverables are missing at the current gate, "and <n> key deliverable(s) missing" (never "blocked by"); with the setting OFF the wording stays "blocked by <n> critical gap/risk". Counts use correct singular and plural. Only AtD and AtO are **decisions**; SG0-SG2, SG3 and SG5 (Hypercare) are **reviews**, and the leadership update says so.
+- UI (full-check fixes): the header box "Key deliverables at <gate>" is hidden while its data is for another gate; after a gate action the workspace refreshes (gates, readiness, header box, transition); a Closed transition shows a neutral "Closed" chip instead of a RAG chip and the stepper shows Closure as done; the Closure checklist row "All carried items are done" is information only in this mode; the Compliance key deliverables show the hint "mark Compliant" (with the Design effectiveness hint) and the other items "mark Completed"; with the setting OFF the "Proceed with conditions" text reads "Add one condition for each open item."; the evidence item picker lists applicable items only.
 
 ### 7.7 Approval chains (BR-041 MUST)
 - Steps execute sequentially. Only a user whose role equals the step role can act (choose a specific user from that role at request time; default from transition roles: `olm_user_id`, `irm_user_id`; Planner = first PLANNER user).
@@ -370,7 +383,7 @@ Runs on demand ("Run reminder engine now" button on the Orion drafts page and in
 ### 7.9a Completion rules for checklist items (review 2: A3, A4, A5; `rules/item_rules.py`, `rules/gates.py`)
 - **A3 evidence:** an item marked "Needs evidence to complete" (library flag `requires_evidence`) cannot move to Complete / Compliant / Compliant with conditions without an evidence record that is Validated (status `Accepted`). 409: "Evidence needed: <ITEM-ID> needs validated evidence before it can be marked <status>. Add a file or link on the Evidence tab." Items completed by their module (OCET, support model) and the demo fast-forward are exempt. The same check applies to the single update, to Orion proposals and to every other path that a person's decision changes a status.
 - **A4 dependency:** an item can list prerequisite items of the same transition (`depends_on`, set with `PATCH /items/{id}` by the OR focal or IRM, audited as Human, 422 for unknown id, itself or a circle). While a prerequisite is neither done nor N/A the item cannot be completed (409 "Complete <PREREQ-ID> - <title> first."); the list shows `blocked_by`.
-- **A5 key deliverables:** a library item flagged `key_deliverable` can never be Not applicable (status, applicability, scope "No" and bulk N/A are refused: "<ITEM-ID> is a key deliverable and cannot be marked Not applicable."). A key deliverable that is DUE AT the gate under review and not done is a hard blocker "Key deliverable missing: <title>": the verdict is Not ready and no outcome (Proceed, Proceed with conditions, Approve, Approve with conditions, Close) is allowed; a condition or exception cannot cover it. It is listed with the critical gaps. Items carried from earlier gates keep the normal rules. Seeded key deliverables: FW-001, FW-005, FW-006, FW-007, FW-008, FW-012, FW-014, FW-017, FW-021, FW-035.
+- **A5 key deliverables:** a library item flagged `key_deliverable` can never be Not applicable (status, applicability, scope "No" and bulk N/A are refused: "<ITEM-ID> is a key deliverable and cannot be marked Not applicable."). A key deliverable that is DUE AT the gate under review and not done is a hard blocker "Key deliverable missing: <title>": the verdict is Not ready and no outcome (Proceed, Proceed with conditions, Approve, Approve with conditions, Close) is allowed; a condition or exception cannot cover it. It is listed with the critical gaps. Items carried from earlier gates keep the normal rules. Seeded key deliverables (12, at least one per gate, CR-05): SG0 FW-001, FW-007; SG2 FW-005, FW-006, FW-012; SG3 FW-017, FW-021; SG4 (AtD) FW-008, FW-014, FW-035; SG5 (Hypercare) FW-060 (hypercare exit criteria and issue tracker); SG6 (AtO) FW-070 (stage gate approvals, IRM final sign-off). In key-deliverables-only mode (7.6) a missing key deliverable is the main thing that blocks a gate; it also shows on the Gaps tab and in the workspace header box "Key deliverables at <gate>: x of y done" (counts the key deliverables due AT the gate).
 
 ### 7.10 Orion guardrails (BR-050 MUST)
 - The Orion agent **never** changes an item status, applicability, tier, condition, approval or gate decision. **Client decision (review 2): BR-050 is narrowed for evidence only** - the Orion agent validates evidence (checks that it exists and is the right one for the checklist item) and marks it Validated or Rejected with a reason (`actor_type = Orion agent`); nobody validates evidence by hand and the API-only override stays audited as Human. It produces **proposals** (cards with a button) that a permitted human clicks; the resulting change is logged with `actor_type = Human` and `note = "Accepted Orion proposal <id>"`.
@@ -389,7 +402,7 @@ Global layout (FR-002 MUST): left navigation, top bar (app name "Orion", global 
 Role-aware home page.
 - KPI tiles: My open items · My pending approvals · Transitions I own (OR focal) · Decisions due in 14 days · Critical gaps (in my transitions).
 - "My work" table: items/actions/approvals assigned to me with due dates and deep links.
-- "Orion insights" card (agent): 3–5 bullet insights generated from data (e.g. "Mobility Knowledge Agent: AtD in 21 days, blocked by 1 critical gap (S45-014 red-team evidence). Draft a chaser?") with action buttons.
+- "Orion insights" card (agent): 3–5 bullet insights generated from data (e.g. with the default key-only setting "Mobility Knowledge Agent: SG4 (AtD) in 21 days, 1 critical gap/risk open (S45-014 ...) and 2 key deliverables missing. Draft a chaser?"; with the setting OFF the wording is "..., blocked by 1 critical gap/risk (...)", because then a critical gap does block. Singular and plural are always correct) with action buttons.
 - Recent activity (last 10 audit events in my transitions).
 - LEADERSHIP sees portfolio summary tiles instead of "My work".
 
@@ -453,7 +466,7 @@ On submit:
 - Button **Launch readiness assessment** → creates TransitionItems (BR-010) → opens the workspace.
 
 ### 8.7 Transition workspace (FR-030 MUST)
-URL `/transitions/:id/<tab>`. Header: name, flavour chips (type, portfolio, region/market, Tier N Confirmed/Proposed), current gate stepper (all 7 gates, current highlighted, decision gates marked), overall readiness, RAG chip, next decision date, OR focal, autonomous-mode toggle (OR focal only), **Ask Orion** button.
+URL `/transitions/:id/<tab>`. Header: name, flavour chips (type, portfolio, region/market, Tier N Confirmed/Proposed), current gate stepper (all 7 gates, current highlighted, decision gates marked), overall readiness, RAG chip, next decision date, OR focal, autonomous-mode toggle (OR focal only), **Ask Orion** button, and (CR-05) the box **Key deliverables at <gate>**: "<n> of <m> done" with the missing ids in red and a status line ("<gate> cannot go ahead yet" / "<gate> can go ahead" / "Other checks remain - see Gates"); it links to the Gates tab. The overall readiness % is unchanged: a lens with no items counts as 100%, so a new SG0 transition can show 67% with nothing done; the key box states the gate position.
 
 **Tabs:**
 
@@ -466,13 +479,14 @@ URL `/transitions/:id/<tab>`. Header: name, flavour chips (type, portfolio, regi
 - Gate summary bar on top: per lens readiness for the selected gate; "Readiness check" button.
 
 **c) Gaps & actions** — FR-032
-- Gaps list (items in Gap/Non-compliant up to current gate) with severity, lens, owner, days to decision.
+- Gaps list (items in Gap/Non-compliant up to current gate) with severity, lens, owner, days to decision. A missing key deliverable due at the current gate also appears here (CR-05) with the red badge "Key deliverable missing · <status>", owner and due gate, and the buttons **Add evidence** and **Draft chaser**; the empty state "No gaps up to the current gate. Nice work." shows only when there is neither a gap nor a missing key deliverable.
 - **Orion recommendations** (agent card per gap): proposed action, proposed owner, proposed due date, draft chaser. Buttons: **Create action** (human), **Draft chaser** (→ Orion drafts).
 - Actions table: ID, title, linked items, owner, due, status, priority, origin. Create/edit/close.
 
 **d) Evidence** — FR-033
 - List with one search box (item words, title, file, link, submitter, type, status) plus type and status filters. Upload file (stored locally by mock `DocumentStore`, returns a fake SharePoint URL `https://sharepoint.example/sites/orion/<transition>/<file>`) or add link / email sign-off text.
-- Validation: right after upload the Orion agent checks the evidence (file at least 100 bytes, type fits the file, title / file name / link mention the item, e.g. SAD, HLD, PIRA) and sets **Validated** or **Rejected** with the reason. In the demo (mock) the file content is not read; the live AI behind the same interface reads the content (e.g. that an architecture diagram really is one). The submitter is notified of a rejection and uses **Submit again**. **Validate with Orion** re-runs a Submitted row. Links are not opened (SharePoint access is an open question); only title and address are checked.
+- Validation: right after upload the Orion agent checks the evidence (file at least 100 bytes, type fits the file, title / file name / link mention the item, e.g. SAD, HLD, PIRA; a 2-letter keyword listed on the item such as IP, DR or KT counts when it is a whole word, so "IP signed" validates for FW-001 but "ship" or "zip" do not; the rejection reason starts "Try a title or file name with: <the item's keywords>") and sets **Validated** or **Rejected** with the reason. In the demo (mock) the file content is not read; the live AI behind the same interface reads the content (e.g. that an architecture diagram really is one). The submitter is notified of a rejection and uses **Submit again**. **Validate with Orion** re-runs a Submitted row. Links are not opened (SharePoint access is an open question); only title and address are checked.
+- Evidence and items (CR-05): an item row shows the badge "Evidence attached · mark Completed" when it has validated evidence and is not done (plain "Evidence attached" when done or when the item needs no evidence), "Evidence not validated" when none of its evidence is validated (rejected or still waiting), and "Needs evidence" when nothing is uploaded. Key-deliverable lists (Gates tab, Gaps tab, Overview Needs attention) have an **Add evidence** link that opens the Evidence tab with the item pre-selected. Module-linked key deliverables (FW-008 OCET, FW-035 support model) complete automatically through their module, so they show **Open OCET** / **Open support model** instead of Add evidence and never "mark Completed"; the Gaps card says "Completes automatically when the OCET is approved." / "Completes automatically when the support model is agreed." After a validated upload the toast adds "Next: set <item id> to Completed (Assessment or Gates tab)." The Add evidence dialog shows a hint when no item is chosen: "Not linked to a checklist item - the item will still show 'Needs evidence'. Pick the item if this evidence is for one." Orion never completes the item; a person does (BR-050). Evidence ids are generated under a lock held until commit, so simultaneous uploads no longer fail (single-process SQLite demo; a multi-process or Azure SQL deployment needs a sequence or retry). Uploading directly in the app is the only route for now: the SharePoint / repository connection is on hold (it needs a service account or service mailbox).
 - Generated artefacts (OCET Excel) appear here automatically with type `Generated`; the support model PPT is stored as a Document (type `Document`, not `Generated`) and is validated by Orion like any upload.
 
 **e) Gates & decisions** — FR-034
@@ -487,7 +501,7 @@ URL `/transitions/:id/<tab>`. Header: name, flavour chips (type, portfolio, regi
 - SHOULD: **Risk acceptance (conditional AtO)** — choose gap category → shows the endorsement route from `reference.json → risk_acceptance_routes` and the follow-on approvals; creates an ApprovalRequest of type RISK_ACCEPTANCE (all steps mock-approvable by the OR focal in demo mode, clearly labelled "mock").
 
 **g) Hypercare** — FR-036
-- Defect tracker: ID, title, priority P1–P4, status, owner. "No defects – tracker in place" confirmation checkbox. Feeds AtO rules.
+- Defect tracker: ID, title, priority P1–P4, status, owner. "No defects – tracker in place" confirmation checkbox (it updates after the server round trip). Feeds the rules: an open P1/P2 defect or a missing tracker blocks **AtO**; any open defect blocks **Closure**.
 
 **h) OCET** — link card to the OCET module for this transition (status, current version, 5-year total, approval step).
 
@@ -532,9 +546,9 @@ Landscape JSON schema:
 ### 8.9 Readiness check (FR-050 MUST) — the client's core ask
 Available on the decision-gate panel, the Overview tab, the Orion panel ("Assess gate readiness"), and via API.
 Output card:
-- **Verdict** (rules): `Ready for <gate>` / `Ready with conditions` / `Not ready` — computed from BR-040 rules.
+- **Verdict** (rules): `Ready for <gate>` / `Ready with conditions` / `Not ready` — computed from BR-040 rules (in key-deliverables-only mode only `Ready` / `Not ready`, see 7.6).
 - **Why** (rules): blocking items grouped by lens, critical gaps (severity only), key deliverables missing (own list), open conditions due, pending exceptions, failed eval metrics (AI), OCET status, support model status, approval chain status.
-- **Orion assessment** (agent, mock text): 3–5 sentence narrative ("Mobility Knowledge Agent is not ready for AtD. Three blockers: red-team evidence (S45-014) is non-compliant with exception EX-01 pending; OCET v2 still has a missing monitoring-cost input; the support model has not been drafted; two eval metrics are below the Tier 2 targets…").
+- **Orion assessment** (agent, mock text; in key-only mode the chat readiness text reads "Key deliverables at <gate>: x of y done." and says critical gaps are shown but do not block): 3–5 sentence narrative ("Mobility Knowledge Agent is not ready for AtD. Three blockers: red-team evidence (S45-014) is non-compliant with exception EX-01 pending; OCET v2 still has a missing monitoring-cost input; the support model has not been drafted; two eval metrics are below the Tier 2 targets…").
 - **Recommended next actions** (agent proposals), each with a button: Draft chaser · Create action · Request inputs · Open OCET · Create support model · Request exception · Request approval (only when verdict is Ready/Ready with conditions).
 
 ### 8.10 OCET module (FR-060 MUST)
@@ -567,7 +581,7 @@ Route `/transitions/:id/ocet`.
 Shows every message "sent" through the mock MailService / NotificationService: channel (Email / Teams), from (`ORION_MAILBOX`), to/cc, subject, time, rendered body; for Teams messages, render the Adaptive Card preview (simple custom renderer is fine) and show the raw JSON in a collapsible panel. Banner: "Mock mode – in production this calls Microsoft Graph `POST /users/{orion-mailbox}/sendMail` and the Orion Teams bot."
 
 ### 8.14 Leadership updates (FR-080 MUST)
-- Generate for: one transition, one portfolio, or all. Output (agent, mock template filled with live data): headline, status by portfolio/gate, top risks/blockers, decisions due (next 30 days), asks for leadership, wins.
+- Generate for: one transition, one portfolio, or all. Output (agent, mock template filled with live data): headline, status by portfolio/gate, top risks/blockers, gate decisions and reviews due (next 30 days: AtD and AtO are decisions, the other gates are reviews), asks for leadership, wins.
 - Actions: copy, **Send via email (mock)**, save to history list.
 
 ### 8.15 Orion assistant panel (FR-090 MUST)
@@ -593,6 +607,7 @@ Right-side panel (≈420 px) available on every page; full-page route `/orion` t
 - **Eval metric targets by tier**: grid metric × Tier 1–4 (text + parsed operator/value/unit); "targets confirmed" flag.
 - **Approval chains**: steps per type (role per step).
 - **Reminder rules**: thresholds (14 days, 2/5 days, 3 days), enable/disable each rule.
+- **Gate rules** (CR-05; an accordion panel inside Rules & thresholds, not a ninth section): switch **Only key deliverables block a gate** (default ON). Help text ON: "On: a gate can go ahead once its key deliverables are done (plus approvals and the fixed AtO and closure checks). Other open items show as gaps and conditions are optional." OFF: "Off: every open item due by the gate must be done or covered by a condition (full rules)." Saved with the thresholds (toast "Saved - applies immediately") and audited as `config:thresholds`.
 - **Users** (read-only list of demo users and roles).
 - **Demo controls** (only `DEMO_MODE=true`): Reset demo data (re-seed) · **Fast-forward flagship** (marks every remaining open item due ≤ the current gate as done/compliant **except** items linked to the OCET or support-model workflows and items under an exception, and re-imports eval results with all metrics passing — so the demo only has to resolve the scripted blockers) · Set "today" (SEED_DATE) · Run reminder engine.
 - Changes to playbooks affect **new** transitions; existing transitions keep their items (show a notice).
@@ -640,6 +655,8 @@ All endpoints require `X-Demo-User`. Return `403` on permission failures, `409` 
 - `POST /items/bulk` (owner / N/A)
 
 **Evidence, actions, conditions, exceptions, risks, defects**
+- `GET /transitions/{id}/items` rows carry `evidence_count` and (CR-05) `evidence_validated` (number of Accepted evidence records)
+- `GET/PUT /admin/thresholds` carries `thresholds.gates.only_key_deliverables_block` (bool, default true; a non-boolean gives 422; a PUT without `gates` keeps the stored value)
 - `GET/POST /transitions/{id}/evidence` (multipart upload or link) · `POST /evidence/{eid}/validate` (Orion re-check of a Submitted row) · `POST /evidence/{eid}/review` `{decision, note}` (API-only override, audited as Human) · `GET /evidence/{eid}/download`
 - `GET/POST /transitions/{id}/actions` · `PATCH /actions/{aid}`
 - `GET/POST /transitions/{id}/conditions` · `PATCH /conditions/{cid}`
@@ -648,7 +665,7 @@ All endpoints require `X-Demo-User`. Return `403` on permission failures, `409` 
 - `GET/POST /transitions/{id}/defects` · `PATCH /defects/{did}` · `POST /transitions/{id}/defects/confirm-none`
 
 **Gates & approvals**
-- `GET /transitions/{id}/readiness?gate=` → readiness check (rules verdict + reasons + Orion narrative + proposals) (§8.9). `critical_gaps` = items with an open Critical-severity gap only; `key_missing` = key deliverables due at the gate that are not done (`{item_id, title, lens, reason}`), which block every positive outcome
+- `GET /transitions/{id}/readiness?gate=` → readiness check (rules verdict + reasons + Orion narrative + proposals) (§8.9). `critical_gaps` = items with an open Critical-severity gap only; `key_missing` = key deliverables due at the gate that are not done (`{item_id, title, lens, reason}`), which block every positive outcome; CR-05 adds `key_only_mode` (the setting as read now), `key_total` (key deliverables due AT the gate, applicable, done or not), `key_done` (how many of those are done) and `other_checks` (the rule checks that block besides items: SG0 tier, the AtO checks, the closure rules; shown on the Gates tab as **Other gate checks**)
 - `POST /transitions/{id}/gates/{gate}/review` `{outcome, note, conditions[]}` (stage reviews, BR-040)
 - `POST /transitions/{id}/gates/{gate}/request-approval` → creates ApprovalRequest (from an accepted Orion draft or directly)
 - `POST /transitions/{id}/gates/{gate}/decision` `{decision, note, conditions[]}`

@@ -22,6 +22,8 @@ import { ReasonButton } from './ReasonButton';
 import { useReference } from '../reference/api';
 import { itemStatusList, useOptionLabel, useRoleLabel } from '../reference/options';
 import type { Readiness, RecommendedAction } from './api';
+import { useItems } from '../workspace/api';
+import { MODULE_LINKS } from './moduleLink';
 import { useDraftApprovalRequest, useDraftChaser, type Draft } from '../drafts/api';
 import type { Lens } from '../../theme/tokens';
 
@@ -137,6 +139,17 @@ export function ReadinessCard(props: {
   const access = useTransitionAccess(props.transitionId);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [showAll, setShowAll] = useState(false);
+  const keyOnly = r.key_only_mode === true;
+  // evidence_validated per item, to show "Evidence attached" next to a missing key deliverable
+  const allItems = useItems(props.transitionId, { all_gates: true });
+  const validatedById = new Map(
+    (allItems.data?.items ?? []).map((i) => [i.item_id, i.evidence_validated]),
+  );
+  const lensById = new Map((allItems.data?.items ?? []).map((i) => [i.item_id, i.lens]));
+  const moduleById = new Map((allItems.data?.items ?? []).map((i) => [i.item_id, i.linked_module]));
+  const keyIds = new Set((r.key_missing ?? []).map((i) => i.item_id));
+  const evidenceLink = (itemId: string) =>
+    `${base}/evidence?item=${encodeURIComponent(itemId)}&new=1`;
 
   const itemLink = (itemId: string) => `${base}/assessment?item=${encodeURIComponent(itemId)}`;
   const firstItem = (a: RecommendedAction) => a.item_ids[0];
@@ -237,6 +250,55 @@ export function ReadinessCard(props: {
     !r.can_request_approval &&
     !r.recommended_actions.some((a) => a.kind === 'request_approval');
 
+  // Key-only mode: the key list is the main list; blocking keeps only what is not already in it.
+  const blockingGroups = keyOnly
+    ? r.blocking
+        .map((g) => ({ ...g, items: g.items.filter((i) => !keyIds.has(i.item_id)) }))
+        .filter((g) => g.items.length > 0)
+    : r.blocking;
+  const keyList = (r.key_missing ?? []).length > 0 && (
+    <div className={s.group}>
+      <Subtitle2 as="h4">Key deliverables missing</Subtitle2>
+      <ul className={s.list}>
+        {(r.key_missing ?? []).map((i) => (
+          <li key={i.item_id}>
+            <AppLink to={itemLink(i.item_id)}>{i.item_id}</AppLink> {i.title}
+            {i.reason && i.reason !== `Key deliverable missing: ${i.title}` && (
+              <>
+                {' · '}
+                <Caption1>{i.reason}</Caption1>
+              </>
+            )}
+            {keyOnly && MODULE_LINKS[moduleById.get(i.item_id) ?? ''] && (
+              <>
+                {' · '}
+                <AppLink to={`${base}/${MODULE_LINKS[moduleById.get(i.item_id) ?? ''].tab}`}>
+                  {MODULE_LINKS[moduleById.get(i.item_id) ?? ''].label}
+                </AppLink>
+              </>
+            )}
+            {keyOnly && !MODULE_LINKS[moduleById.get(i.item_id) ?? ''] && (
+              <>
+                {' · '}
+                <AppLink to={evidenceLink(i.item_id)}>Add evidence</AppLink>
+                {(validatedById.get(i.item_id) ?? 0) > 0 && (
+                  <>
+                    {' '}
+                    <Badge appearance="tint" color="success" size="small">
+                      {lensById.get(i.item_id) === 'Compliance'
+                        ? 'Evidence attached - mark Compliant'
+                        : 'Evidence attached - mark Completed'}
+                    </Badge>
+                  </>
+                )}
+              </>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+
   return (
     <div className={s.root}>
       <div className={s.verdictRow}>
@@ -259,10 +321,12 @@ export function ReadinessCard(props: {
         </ul>
       )}
 
-      {r.blocking.length > 0 && (
+      {keyOnly && keyList}
+
+      {blockingGroups.length > 0 && (
         <div className={s.group}>
           <Subtitle2 as="h4">Blocking items</Subtitle2>
-          {r.blocking.map((g) => (
+          {blockingGroups.map((g) => (
             <div key={g.lens} className={s.group}>
               <div className={s.row}>
                 {asLens(g.lens) ? (
@@ -288,9 +352,25 @@ export function ReadinessCard(props: {
         </div>
       )}
 
+      {(r.other_checks ?? []).length > 0 && (
+        <div className={s.group}>
+          <Subtitle2 as="h4">Other gate checks</Subtitle2>
+          <ul className={s.list}>
+            {(r.other_checks ?? []).map((c) => (
+              <li key={c}>
+                <Caption1>{c}</Caption1>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       {r.critical_gaps.length > 0 && (
         <div className={s.group}>
           <Subtitle2 as="h4">Critical gaps/risks</Subtitle2>
+          {keyOnly && (
+            <Caption1>These show as gaps. They do not block the gate in this mode.</Caption1>
+          )}
           <ul className={s.list}>
             {r.critical_gaps.map((i) => (
               <li key={i.item_id}>
@@ -302,19 +382,7 @@ export function ReadinessCard(props: {
         </div>
       )}
 
-      {(r.key_missing ?? []).length > 0 && (
-        <div className={s.group}>
-          <Subtitle2 as="h4">Key deliverables missing</Subtitle2>
-          <ul className={s.list}>
-            {(r.key_missing ?? []).map((i) => (
-              <li key={i.item_id}>
-                <AppLink to={itemLink(i.item_id)}>{i.item_id}</AppLink> {i.title} ·{' '}
-                <Caption1>{i.reason}</Caption1>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      {!keyOnly && keyList}
 
       {r.open_conditions.length > 0 && (
         <div className={s.group}>

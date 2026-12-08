@@ -88,6 +88,7 @@ class ItemOut(BaseModel):
     depends_on: list[str]  # A4: playbook ids of prerequisites in this transition
     blocked_by: list[str]  # of those, the ones that are not done and not N/A
     evidence_count: int
+    evidence_validated: int  # of those, Accepted by Orion (shown as "Validated")
     open_condition_id: str | None  # an Open condition on this item (CON-001)
     exception_ref: str | None  # latest exception on this item (EX-01)
     exception_status: str | None  # Draft | Pending CISO/BISO | Approved | Rejected

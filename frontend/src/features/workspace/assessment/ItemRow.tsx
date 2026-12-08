@@ -159,6 +159,50 @@ function ItemRowImpl(p: ItemRowProps) {
     </Select>
   );
 
+  // What the evidence on this item means for the person (counts come from the items API).
+  const validated = item.evidence_validated ?? 0;
+  const evBadge = (text: string, color: 'success' | 'warning' | 'informative', title: string) => (
+    <Badge
+      size="small"
+      appearance="tint"
+      color={color}
+      title={title}
+      style={{ cursor: 'pointer' }}
+      onClick={() => go(`evidence?item=${pid}`)}
+    >
+      {text}
+    </Badge>
+  );
+  const isCompliance = item.lens === 'Compliance';
+  let evidenceBadge: React.ReactNode = null;
+  if (!itemDone && !item.linked_module) {
+    if (validated > 0) {
+      evidenceBadge = evBadge(
+        item.requires_evidence
+          ? `Evidence attached · mark ${isCompliance ? 'Compliant' : 'Completed'}`
+          : 'Evidence attached',
+        'success',
+        isCompliance
+          ? 'Validated evidence is attached. Set Design effectiveness (expand this row), then set the status to Compliant. Click to see the evidence.'
+          : 'Validated evidence is attached. Set the status to Completed. Click to see the evidence.',
+      );
+    } else if (item.evidence_count > 0) {
+      evidenceBadge = evBadge(
+        'Evidence not validated',
+        'warning',
+        'None of the evidence on this item is validated (rejected or still waiting). Click to see it.',
+      );
+    } else if (item.requires_evidence) {
+      evidenceBadge = (
+        <Badge size="small" appearance="outline" title="Needs validated evidence to complete">
+          Needs evidence
+        </Badge>
+      );
+    }
+  } else if (itemDone && validated > 0) {
+    evidenceBadge = evBadge('Evidence attached', 'informative', 'Click to see the evidence.');
+  }
+
   return (
     <>
       <div
@@ -194,11 +238,7 @@ function ItemRowImpl(p: ItemRowProps) {
                 Key deliverable
               </Badge>
             )}
-            {item.requires_evidence && !itemDone && !item.linked_module && (
-              <Badge size="small" appearance="outline" title="Needs validated evidence to complete">
-                Needs evidence
-              </Badge>
-            )}
+            {evidenceBadge}
             {blockedBy.length > 0 && (
               <Badge
                 size="small"

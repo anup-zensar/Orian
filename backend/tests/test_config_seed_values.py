@@ -61,10 +61,14 @@ def test_owner_hints_equal_the_checklist_keyword_map(db) -> None:
 
 def test_default_thresholds_equal_the_rule_numbers(db) -> None:
     t = cfg.thresholds(db)
-    assert t == cfg_defaults.DEFAULT_THRESHOLDS
-    assert (
-        cfg_defaults.seed_config()["settings"]["cfg.thresholds"] == cfg_defaults.DEFAULT_THRESHOLDS
-    )
+    # CR-05: tests/conftest.py pins "only key deliverables block a gate" to False in the TEST seed copy
+    # (the shipped seed and the code default have it True, see tests/test_key_only_gate_walk.py)
+    pinned = {"gates": {"only_key_deliverables_block": False}}
+    assert t == {**cfg_defaults.DEFAULT_THRESHOLDS, **pinned}
+    assert cfg_defaults.seed_config()["settings"]["cfg.thresholds"] == {
+        **cfg_defaults.DEFAULT_THRESHOLDS,
+        **pinned,
+    }
     rag = cfg.rag_thresholds(db)
     assert (rag.red_critical_gaps, rag.red_lens_below, rag.red_near_days) == (2, 50, 7)
     assert (rag.amber_critical_gaps, rag.amber_lens_below) == (1, 70)

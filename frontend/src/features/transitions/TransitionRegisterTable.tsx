@@ -288,9 +288,15 @@ function useColumns(): Column[] {
     {
       id: 'rag',
       label: 'RAG',
-      text: (t) => (toRag(t.rag) === 'Grey' ? 'Not started' : toRag(t.rag)),
+      text: (t) =>
+        t.status === 'Closed' ? 'Closed' : toRag(t.rag) === 'Grey' ? 'Not started' : toRag(t.rag),
       sort: (t) => RAG_ORDER[toRag(t.rag)],
-      cell: (t) => <RagChip rag={toRag(t.rag)} />,
+      cell: (t) =>
+        t.status === 'Closed' ? (
+          <RagChip rag="Grey" label="Closed" />
+        ) : (
+          <RagChip rag={toRag(t.rag)} />
+        ),
       nowrap: true,
     },
   ];

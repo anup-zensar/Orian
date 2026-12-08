@@ -7,6 +7,7 @@ import {
   makeStyles,
   tokens,
 } from '@fluentui/react-components';
+import { plural } from '../../../lib/format';
 import { LensChip } from '../../../components/LensChip';
 import { lensColors, type Lens } from '../../../theme/tokens';
 import type { GateLensSummary } from '../api';
@@ -79,7 +80,7 @@ export function GateSummaryBar(props: {
             {l.done}/{l.scope} done · {l.in_progress} in progress · {l.not_started} not started
           </Caption1>
           <Caption1>
-            {l.open_gaps} gaps ({l.critical_gaps} critical)
+            {plural(l.open_gaps, 'gap')} ({l.critical_gaps} critical)
           </Caption1>
         </div>
       ))}

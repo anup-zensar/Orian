@@ -14,6 +14,7 @@ later without changing the screens or the business rules.
 | Read this | For |
 |---|---|
 | [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md) | The presenter's script with exact clicks (about 25 minutes) |
+| [`docs/FEATURE_GUIDE.md`](docs/FEATURE_GUIDE.md) | Page-by-page guide: every feature, what it is for, who can use it, how features connect |
 | [`docs/REQUIREMENTS.md`](docs/REQUIREMENTS.md) | Behaviour spec (source of truth) |
 | [`PLAN.md`](PLAN.md) | Milestones, status, every assumption (A-01 to A-96), open questions |
 | [`seed/`](seed/) | Seed data (source of truth for data). [`reference/`](reference/) is the client prototype, used only to cross-check form labels. |
@@ -226,7 +227,7 @@ The **Admin** page (Playbook admin only) has 8 sections in a menu on the left. A
 | **Portfolios** | Add or edit a portfolio (mobility landscape category), its golden-set checklist and whether it needs sites. |
 | **Forms & dropdowns** | The labels, help text, order and visibility of the New transition form fields, extra custom fields, and the values in every dropdown list. |
 | **People & permissions** | Add or deactivate people, rename roles, and decide what each role may do (permission grid). |
-| **Rules & thresholds** | The tiering questions and tier definitions, approval chains, reminder rules, thresholds and AI evaluation targets. |
+| **Rules & thresholds** | The tiering questions and tier definitions, approval chains, reminder rules, thresholds, the gate rule (switch "Only key deliverables block a gate", default ON: only missing key deliverables and the fixed checks block a gate, other open items show as gaps) and AI evaluation targets. |
 | **Messages** | The wording of Orion drafts, e-mails and Teams cards. |
 | **Demo controls** | Reset demo data, fast-forward the flagship, set today's date, link to the reminder engine, which runs from **Orion drafts** (only when `DEMO_MODE=true`). |
 

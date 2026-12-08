@@ -31,7 +31,7 @@ from app.models import (
     Transition,
     User,
 )
-from app.rules.constants import ACTOR_HUMAN, ACTOR_ORION, GAP_STATUSES, GATE_SHORT
+from app.rules.constants import ACTOR_HUMAN, ACTOR_ORION, GAP_STATUSES, GATE_SHORT, GATE_TYPE
 from app.schemas.common import PersonRef
 from app.schemas.leadership import LeadershipScope, LeadershipUpdateOut
 from app.services.factory import get_ai_service, get_mail_service
@@ -205,6 +205,7 @@ def collect_scope_data(db: Session, scope: LeadershipScope, scope_id: str | None
                     "transition_id": t.id,
                     "name": t.name,
                     "gate_short": GATE_SHORT.get(t.current_gate, t.current_gate),
+                    "gate_type": GATE_TYPE.get(t.current_gate, "stage_review"),
                     "date": t.next_decision_date.isoformat(),
                     "days": (t.next_decision_date - today).days,
                     "rag": m.rag,

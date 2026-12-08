@@ -29,6 +29,7 @@ export function DecisionDialog(props: {
   gateType: string;
   outcome: string;
   suggestions: Array<{ id: string; title: string }>;
+  keyOnly?: boolean;
   onClose: () => void;
 }) {
   const { outcome } = props;
@@ -77,7 +78,10 @@ export function DecisionDialog(props: {
               <>
                 <Caption1>
                   Each condition becomes an open condition owned by the person you pick and is due
-                  at a later gate. Add at least one.
+                  at a later gate.{' '}
+                  {props.keyOnly
+                    ? `Add at least one condition. Conditions are optional for this gate - to add none, choose ${props.gateType === 'decision' ? 'Approve' : 'Proceed'} instead.`
+                    : 'Add one condition for each open item.'}
                 </Caption1>
                 <ConditionsEditor
                   gate={props.gate}

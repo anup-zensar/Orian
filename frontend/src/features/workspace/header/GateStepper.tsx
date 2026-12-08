@@ -49,8 +49,18 @@ const useStyles = makeStyles({
 });
 
 /** 7-gate stepper: done gates checked, current highlighted, decision gates marked (spec 8.7). */
-export function GateStepper({ gates }: { gates: TransitionDetail['gates'] }) {
+export function GateStepper({
+  gates: rawGates,
+  closed = false,
+}: {
+  gates: TransitionDetail['gates'];
+  closed?: boolean;
+}) {
   const s = useStyles();
+  // A closed transition has finished every gate: Closure reads "Closed", not "Current".
+  const gates = closed
+    ? rawGates.map((g) => (g.state === 'current' ? { ...g, state: 'done' as const } : g))
+    : rawGates;
   const { id } = useParams();
   // On narrow screens the stepper scrolls sideways: bring the current gate into view.
   const current = useRef<HTMLLIElement>(null);
@@ -88,7 +98,13 @@ export function GateStepper({ gates }: { gates: TransitionDetail['gates'] }) {
             className={s.caption}
             title={g.type === 'decision' ? 'Decision gate' : undefined}
           >
-            {g.state === 'done' ? 'Done' : g.state === 'current' ? 'Current' : 'Upcoming'}
+            {g.state === 'done'
+              ? closed && g.code === 'CLOSURE'
+                ? 'Closed'
+                : 'Done'
+              : g.state === 'current'
+                ? 'Current'
+                : 'Upcoming'}
           </Caption1>
         </li>
       ))}

@@ -48,6 +48,7 @@ class ItemRow:
     due_gate: str
     note: str
     covered: bool  # open condition due after the gate, or approved exception (A-09, A-33)
+    key_deliverable: bool = False  # playbook flag (CR-05: key deliverables block the gate)
 
 
 @dataclass
@@ -116,6 +117,7 @@ def compute_metrics(db: Session, transitions: Sequence[Transition]) -> list[Tran
             TransitionItem.note,
             PlaybookItem.lens,
             PlaybookItem.title,
+            PlaybookItem.key_deliverable,
         )
         .join(PlaybookItem, PlaybookItem.id == TransitionItem.playbook_item_id)
         .where(TransitionItem.transition_id.in_(ids))
@@ -165,6 +167,7 @@ def compute_metrics(db: Session, transitions: Sequence[Transition]) -> list[Tran
                 due_gate=r.due_gate,
                 note=r.note or "",
                 covered=cond_due.get(r.id, -1) > gate_order or r.id in excepted,
+                key_deliverable=bool(r.key_deliverable),
             )
             for r in by_transition[t.id]
         ]

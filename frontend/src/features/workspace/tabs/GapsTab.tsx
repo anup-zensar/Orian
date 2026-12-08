@@ -40,11 +40,22 @@ import {
   usePatchAction,
   useReadiness,
   type ActionRow,
-  type Item,
 } from '../../records/api';
 import { GuardedButton } from '../../records/common';
 import { useRecordStyles, usePerm, useOwnerException, useUrlParams } from '../../records/hooks';
+import type { Lens } from '../../../theme/tokens';
 import type { TabProps } from '../types';
+import { MODULE_LINKS } from '../../gates/moduleLink';
+
+interface GapCard {
+  item_id: string;
+  title: string;
+  lens: string;
+  status: string;
+  owner?: { id: string; name: string } | null;
+  /** undefined: not a gap-status item (a missing key deliverable only); '' = unrated */
+  severity?: string;
+}
 
 const DEFAULT_GAP_STATUSES = ['Gap', 'Non-compliant'];
 
@@ -56,6 +67,7 @@ export function GapsTab({ transitionId }: TabProps) {
   const { params, set } = useUrlParams();
   const showError = useApiErrorToast();
   const manage = usePerm('manage_actions', transitionId);
+  const evidencePerm = usePerm('manage_evidence', transitionId);
   const sendDrafts = usePerm('send_drafts', transitionId);
   const rowReason = useOwnerException('manage_actions', manage.reason);
   const ref = useReference();
@@ -86,11 +98,114 @@ export function GapsTab({ transitionId }: TabProps) {
     set({ new: undefined, action: undefined, item: undefined });
   };
 
-  const recommendationFor = (item: Item) =>
-    (readiness.data?.recommended_actions ?? []).filter((r) => r.item_ids?.includes(item.item_id));
+  // Missing key deliverables of the current gate come first (they block the gate), then the other gaps.
+  // An item that is both a Gap and a key deliverable gets one card with both badges.
+  const keyMissing = readiness.data?.key_missing ?? [];
+  const keyIds = new Set(keyMissing.map((k) => k.item_id));
+  const gapById = new Map(gaps.map((g) => [g.item_id, g]));
+  const cards: GapCard[] = [
+    ...keyMissing.map((k) => ({
+      item_id: k.item_id,
+      title: k.title,
+      lens: k.lens,
+      status: k.status,
+      owner: k.owner,
+      severity: gapById.get(k.item_id)?.gap_severity ?? undefined,
+    })),
+    ...gaps
+      .filter((g) => !keyIds.has(g.item_id))
+      .map((g) => ({
+        item_id: g.item_id,
+        title: g.title,
+        lens: g.lens,
+        status: g.status,
+        owner: g.owner,
+        severity: g.gap_severity ?? '',
+      })),
+  ];
+
+  const moduleOf = (itemId: string) =>
+    MODULE_LINKS[(items.data?.items ?? []).find((i) => i.item_id === itemId)?.linked_module ?? ''];
+
+  /** The next step for a missing key deliverable (workflow rule, not AI): module items complete by
+   * themselves; Compliance items need Design effectiveness before Compliant; the text says when
+   * validated evidence is already attached. */
+  const keyNextStep = (item: GapCard) => {
+    const module = moduleOf(item.item_id);
+    if (module) return module.auto;
+    const row = (items.data?.items ?? []).find((i) => i.item_id === item.item_id);
+    const attached = (row?.evidence_validated ?? 0) > 0;
+    const finish =
+      item.lens === 'Compliance'
+        ? `set Design effectiveness (Assessment tab, expand the row), then mark ${item.item_id} Compliant.`
+        : `mark ${item.item_id} Completed.`;
+    return attached
+      ? `Evidence attached. Next step: ${finish}`
+      : `Next step: add the evidence, then ${finish}`;
+  };
+
+  const recommendationFor = (itemId: string) =>
+    (readiness.data?.recommended_actions ?? []).filter((r) => r.item_ids?.includes(itemId));
 
   const closeAction = (a: ActionRow) =>
     patchAction.mutate({ id: a.id, patch: { status: 'Done' } }, { onError: showError });
+
+  const buttons = (item: GapCard, rec: { label: string } | undefined, proposedDue: string) => (
+    <>
+      {keyIds.has(item.item_id) && moduleOf(item.item_id) && (
+        <GuardedButton
+          size="small"
+          appearance="primary"
+          reason={null}
+          onClick={() =>
+            navigate(
+              `/transitions/${encodeURIComponent(transitionId)}/${moduleOf(item.item_id)?.tab}`,
+            )
+          }
+        >
+          {moduleOf(item.item_id)?.label}
+        </GuardedButton>
+      )}
+      {keyIds.has(item.item_id) && !moduleOf(item.item_id) && (
+        <GuardedButton
+          size="small"
+          appearance="primary"
+          reason={evidencePerm.reason}
+          onClick={() =>
+            navigate(
+              `/transitions/${encodeURIComponent(transitionId)}/evidence?item=${encodeURIComponent(item.item_id)}&new=1`,
+            )
+          }
+        >
+          Add evidence
+        </GuardedButton>
+      )}
+      {(!keyIds.has(item.item_id) || rec) && (
+        <GuardedButton
+          size="small"
+          reason={manage.reason}
+          onClick={() =>
+            openCreate({
+              title: rec?.label ?? `Close gap on ${item.item_id}`,
+              itemId: item.item_id,
+              ownerId: item.owner?.id,
+              dueDate: proposedDue,
+            })
+          }
+        >
+          Create action
+        </GuardedButton>
+      )}
+      <GuardedButton
+        size="small"
+        reason={sendDrafts.reason}
+        disabled={chaser.isPending}
+        onClick={() => draftChaser(item.item_id)}
+      >
+        Draft chaser
+      </GuardedButton>
+    </>
+  );
 
   const draftChaser = (itemId: string) =>
     chaser.mutate([itemId], {
@@ -103,7 +218,7 @@ export function GapsTab({ transitionId }: TabProps) {
       <PageHeader
         as="h2"
         title="Gaps & actions"
-        subtitle="Open gaps up to the current gate, with Orion's suggested next steps, and the action list."
+        subtitle="Open gaps and missing key deliverables up to the current gate, with next steps, and the action list."
         actions={
           <GuardedButton appearance="primary" reason={manage.reason} onClick={() => openCreate()}>
             Create action
@@ -112,17 +227,19 @@ export function GapsTab({ transitionId }: TabProps) {
       />
 
       <SectionCard title="Gaps">
-        {items.isPending ? (
+        {items.isPending || readiness.isPending ? (
           <LoadingState rows={3} />
-        ) : items.isError ? (
-          <ErrorState error={items.error} />
-        ) : gaps.length === 0 ? (
+        ) : items.isError || readiness.isError ? (
+          <ErrorState error={items.error ?? readiness.error} />
+        ) : cards.length === 0 ? (
           <EmptyState message="No gaps up to the current gate. Nice work." />
         ) : (
           <div className={s.stack}>
-            {gaps.map((item) => {
-              const recs = recommendationFor(item);
+            {cards.map((item) => {
+              const recs = recommendationFor(item.item_id);
               const rec = recs.find((r) => r.kind === 'create_action') ?? recs[0];
+              const isKey = keyIds.has(item.item_id);
+              const statusLabel = optionLabel(itemStatusList(item.lens), item.status);
               const proposedDue =
                 nextDecision && dayjs(nextDecision).isAfter(dayjs())
                   ? nextDecision
@@ -133,63 +250,58 @@ export function GapsTab({ transitionId }: TabProps) {
                     <Subtitle2>
                       {item.item_id} – {item.title}
                     </Subtitle2>
-                    <Badge
-                      appearance="tint"
-                      color={colorForOption(ref.data, 'severities', item.gap_severity)}
-                    >
-                      {optionLabelFrom(ref.data, 'severities', item.gap_severity) || 'Unrated'} ·{' '}
-                      {optionLabel(itemStatusList(item.lens), item.status)}
-                    </Badge>
-                    <LensChip lens={item.lens} />
+                    {isKey && (
+                      <Badge appearance="filled" color="danger">
+                        Key deliverable missing · {statusLabel}
+                      </Badge>
+                    )}
+                    {item.severity !== undefined && (
+                      <Badge
+                        appearance="tint"
+                        color={colorForOption(ref.data, 'severities', item.severity)}
+                      >
+                        {optionLabelFrom(ref.data, 'severities', item.severity) || 'Unrated'}
+                        {isKey ? '' : ` · ${statusLabel}`}
+                      </Badge>
+                    )}
+                    <LensChip lens={item.lens as Lens} />
                   </div>
                   <Caption1>
-                    Owner: {item.owner?.name ?? 'Unassigned'} · Decision {daysLabel(daysToDecision)}
+                    Owner: {item.owner?.name ?? 'Unassigned'} ·{' '}
+                    {isKey
+                      ? `Due at ${readiness.data?.gate_short ?? 'the current gate'}`
+                      : `Decision ${daysLabel(daysToDecision)}`}
                   </Caption1>
-                  <div className={mergeClasses(s.card, s.cardAi)}>
-                    <div className={s.row}>
-                      <AiBadge />
-                      <Body1>
-                        <strong>Orion recommendation</strong>
-                      </Body1>
+                  {isKey && rec && <Body1>{keyNextStep(item)}</Body1>}
+                  {isKey && !rec ? (
+                    <div className={s.card}>
+                      <Body1>{keyNextStep(item)}</Body1>
+                      <div className={s.row}>{buttons(item, rec, proposedDue)}</div>
                     </div>
-                    {readiness.isPending ? (
-                      <LoadingState rows={1} />
-                    ) : rec ? (
-                      <>
-                        <Body1>Proposed action: {rec.label}</Body1>
-                        <Caption1>
-                          Proposed owner: {item.owner?.name ?? 'Unassigned'} · Proposed due:{' '}
-                          {formatDate(proposedDue)}
-                        </Caption1>
-                      </>
-                    ) : (
-                      <Body1>No specific recommendation; follow up with the owner.</Body1>
-                    )}
-                    <div className={s.row}>
-                      <GuardedButton
-                        size="small"
-                        reason={manage.reason}
-                        onClick={() =>
-                          openCreate({
-                            title: rec?.label ?? `Close gap on ${item.item_id}`,
-                            itemId: item.item_id,
-                            ownerId: item.owner?.id,
-                            dueDate: proposedDue,
-                          })
-                        }
-                      >
-                        Create action
-                      </GuardedButton>
-                      <GuardedButton
-                        size="small"
-                        reason={sendDrafts.reason}
-                        disabled={chaser.isPending}
-                        onClick={() => draftChaser(item.item_id)}
-                      >
-                        Draft chaser
-                      </GuardedButton>
+                  ) : (
+                    <div className={mergeClasses(s.card, s.cardAi)}>
+                      <div className={s.row}>
+                        <AiBadge />
+                        <Body1>
+                          <strong>Orion recommendation</strong>
+                        </Body1>
+                      </div>
+                      {readiness.isPending ? (
+                        <LoadingState rows={1} />
+                      ) : rec ? (
+                        <>
+                          <Body1>Proposed action: {rec.label}</Body1>
+                          <Caption1>
+                            Proposed owner: {item.owner?.name ?? 'Unassigned'} · Proposed due:{' '}
+                            {formatDate(proposedDue)}
+                          </Caption1>
+                        </>
+                      ) : (
+                        <Body1>No specific recommendation; follow up with the owner.</Body1>
+                      )}
+                      <div className={s.row}>{buttons(item, rec, proposedDue)}</div>
                     </div>
-                  </div>
+                  )}
                 </div>
               );
             })}

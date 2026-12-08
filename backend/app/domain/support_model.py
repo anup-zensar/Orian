@@ -16,8 +16,7 @@ from sqlalchemy.orm import Session
 
 from app import access, clock
 from app.domain import audit, cfg
-from app.domain.evidence import validate_new_evidence
-from app.domain.ids import next_id
+from app.domain.evidence import new_evidence_id, validate_new_evidence
 from app.errors import BadRequest, Conflict, NotFound
 from app.models import (
     ApprovalRequest,
@@ -594,7 +593,7 @@ def build_pptx(db: Session, support_model_id: int, user: User) -> PptxOut:
         )
     ).first()
     evidence = Evidence(
-        id=next_id(db, Evidence.id, "EVD-"),
+        id=new_evidence_id(db),
         transition_id=transition.id,
         transition_item_id=item.id if item else None,
         title=f"Support model - {central} (v{model.version}, PPT v{version})",

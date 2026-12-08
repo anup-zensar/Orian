@@ -49,6 +49,10 @@ def _crit(n: int) -> str:
     return f"{n} critical gap/risk" if n == 1 else f"{n} critical gaps/risks"
 
 
+def _key(n: int) -> str:
+    return f"{n} key deliverable missing" if n == 1 else f"{n} key deliverables missing"
+
+
 def _when(f: Mapping[str, Any]) -> str | None:
     """``AtD in 21 days`` / ``AtD overdue by 2 days`` / None when there is no decision date."""
     days = f.get("days")
@@ -66,6 +70,8 @@ def _risk_parts(f: Mapping[str, Any]) -> str:
     parts = []
     if f["critical_gaps"] > 0:
         parts.append(_crit(f["critical_gaps"]))
+    if f.get("key_only") and f.get("key_missing", 0) > 0:
+        parts.append(_key(f["key_missing"]))
     if not f.get("launched", True):
         parts.append("assessment not launched yet")
     elif f["lowest_lens_pct"] < 70:
@@ -118,13 +124,21 @@ def _dashboard_insights(data: Mapping[str, Any]) -> list[dict[str, Any]]:
         if first and n > 1:
             what += f", +{n - 1} more"
         when = _when(f)
-        lead = f"{f['name']}: {when}, blocked by" if when else f"{f['name']}: blocked by"
+        key_only = bool(f.get("key_only"))
+        # Key-only mode (CR-05): critical gaps do not block a gate, so say "open", not "blocked by".
+        verb = "" if key_only else "blocked by "
+        lead = f"{f['name']}: {when}, {verb}" if when else f"{f['name']}: {verb}"
+        crit = f"{_crit(n)} open ({what})" if key_only else f"{_crit(n)} ({what})"
+        # The bracket names the critical gap, so it follows the gap phrase; missing key deliverables
+        # are counted after it (full-check fix: the name used to read as a missing key deliverable).
+        if key_only and f.get("key_missing", 0) > 0:
+            crit += f" and {_key(f['key_missing'])}"
         # The button drafts a chaser (Orion drafts, the human sends); href is the link fallback.
         chaser = f"/transitions/{f['id']}/gaps" + (f"?item={first['id']}" if first else "")
         out.append(
             _insight(
                 f"{f['id']}:critical-gap",
-                f"{lead} {_crit(n)} ({what})."
+                f"{lead}{crit}."
                 + ("" if data["user"].get("role") == "LEADERSHIP" else " Draft a chaser?"),
                 "critical",
                 f["id"],

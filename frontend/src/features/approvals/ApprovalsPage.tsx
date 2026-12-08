@@ -306,14 +306,16 @@ export function ApprovalsPage() {
 
   // No tab in the link: open the first tab that has items for this person.
   const mine = useApprovals('mine', !!me.data);
-  const requested = useApprovals('requested', !!me.data && explicit === null);
+  const requested = useApprovals(
+    'requested',
+    !!me.data && (explicit === null || explicit === 'requested'),
+  );
   const all = useApprovals(
     'all',
     !!me.data &&
       canSeeAll &&
-      explicit === null &&
-      mine.data?.length === 0 &&
-      requested.data?.length === 0,
+      (explicit === 'all' ||
+        (explicit === null && mine.data?.length === 0 && requested.data?.length === 0)),
   );
   let scope: ApprovalScope = 'mine';
   if (explicit) scope = explicit;

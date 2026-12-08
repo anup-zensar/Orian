@@ -1270,6 +1270,9 @@
   },
   {
     "id": "FW-060",
+    "requires_evidence": true,
+    "key_deliverable": true,
+    "keywords": "hypercare issue tracker, issue tracker, defect tracker, defect log, hypercare exit criteria, exit criteria",
     "source": "Operate Readiness Framework",
     "phase_window": "SG4-SG5",
     "gate": "SG5_HYPERCARE",
@@ -1480,6 +1483,9 @@
   },
   {
     "id": "FW-070",
+    "requires_evidence": true,
+    "key_deliverable": true,
+    "keywords": "IRM sign-off, IRM approval, final sign-off, stage gate approvals, AtO sign-off",
     "source": "Operate Readiness Framework",
     "phase_window": "SG0-SG6",
     "gate": "SG6_ATO",

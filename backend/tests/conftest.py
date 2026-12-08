@@ -47,6 +47,14 @@ _users["users"].insert(
 )
 _users_file.write_text(json.dumps(_users, ensure_ascii=False, indent=2), encoding="utf-8")
 
+# CR-05: the shipped seed has "only key deliverables block a gate" ON. The existing suite tests the full
+# BR-040 rules, so the TEST copy of the seed pins the setting to FALSE; key-only mode has its own tests
+# (tests/test_rules_gates_key_only.py, tests/test_key_only_gate_walk.py), which switch it on explicitly.
+_config_file = _SEED / "config.json"
+_config = json.loads(_config_file.read_text(encoding="utf-8"))
+_config["settings"]["cfg.thresholds"]["gates"]["only_key_deliverables_block"] = False
+_config_file.write_text(json.dumps(_config, ensure_ascii=False, indent=2), encoding="utf-8")
+
 # Must happen before app.config.get_settings() is first called (it is cached).
 os.environ["DATABASE_URL"] = f"sqlite:///{(_TMP_ROOT / 'orion_test.db').as_posix()}"
 os.environ["MOCK_DELAY_MS"] = "0"
