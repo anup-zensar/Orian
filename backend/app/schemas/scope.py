@@ -72,4 +72,4 @@ class ScopeUpdateIn(BaseModel):
 class LaunchOut(BaseModel):
     transition_id: str
     counts: dict[str, int]  # BR-010 summarize_counts
-    redirect: str = Field(description='"/transitions/<id>/assessment"')
+    redirect: str = Field(description='"/transitions/<id>/gates"')

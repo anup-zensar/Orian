@@ -208,7 +208,7 @@ def test_default_leadership_update_equals_legacy(db) -> None:
 def test_default_input_request_equals_legacy(db) -> None:
     ctx = {**CTX, "items": [{"id": "L1", "title": "Hosting cost"}]}
     item_list = (
-        '<ul><li><a href="http://localhost:5173/transitions/TR-0001/assessment?item=L1">L1</a> '
+        '<ul><li><a href="http://localhost:5173/transitions/TR-0001/gates?item=L1">L1</a> '
         "Hosting cost</li></ul>"
     )
     values = {**BASE, "input_count_text": "1 input", "item_list": item_list}
@@ -238,7 +238,7 @@ def test_default_approval_request_equals_legacy(db) -> None:
 def test_default_chaser_and_reminder_equal_legacy(db) -> None:
     items = [{"id": "S3-019", "title": "DPIA", "due_gate_short": "AtD", "owner_name": "Tom"}]
     item_list = (
-        '<ul><li><a href="http://localhost:5173/transitions/TR-0001/assessment?item=S3-019">S3-019</a> '
+        '<ul><li><a href="http://localhost:5173/transitions/TR-0001/gates?item=S3-019">S3-019</a> '
         "DPIA (due at AtD, Tom)</li></ul>"
     )
     ctx = {**CTX, "gate_short": "AtD", "days": 21, "items": items, "deep_link": "http://x/y"}

@@ -259,7 +259,7 @@ function ScopeContent(props: {
         <MessageBar intent="info" layout="multiline">
           <MessageBarBody>
             Assessment launched – applicability changes below apply to the checklist items.{' '}
-            <Link to={`/transitions/${id}/assessment`}>Open assessment</Link>
+            <Link to={`/transitions/${id}/gates`}>Open gates</Link>
           </MessageBarBody>
         </MessageBar>
       )}

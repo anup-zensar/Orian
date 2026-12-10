@@ -405,7 +405,7 @@ export interface paths {
          *     confirmed tier, else the proposed one; applies Transition.scope_decisions (Yes -> Applies, No ->
          *     Not applicable with na_reason, status via na_status_for; excluded_by None); owners per BR-010
          *     step 6; sets assessment_launched_at (app clock). Audit Human "Assessment launched" with counts.
-         *     Returns {transition_id, counts (summarize_counts), redirect "/transitions/<id>/assessment"}.
+         *     Returns {transition_id, counts (summarize_counts), redirect "/transitions/<id>/gates"}.
          */
         post: operations["launch_assessment_api_v1_transitions__transition_id__launch_assessment_post"];
         delete?: never;
@@ -6126,7 +6126,7 @@ export interface components {
             };
             /**
              * Redirect
-             * @description "/transitions/<id>/assessment"
+             * @description "/transitions/<id>/gates"
              */
             redirect: string;
         };

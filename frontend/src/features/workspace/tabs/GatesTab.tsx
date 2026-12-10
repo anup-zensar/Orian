@@ -18,7 +18,13 @@ import { DecisionPanel } from '../../gates/DecisionPanel';
 import { ReadinessCard } from '../../gates/ReadinessCard';
 import { useGates, useReadiness, type GateOverview } from '../../gates/api';
 import { plural } from '../../../lib/format';
-import { GateDeliverables } from '../assessment/GateDeliverables';
+import { useReference } from '../../reference/api';
+import { useTransition } from '../../transition/api';
+import { EvalCard } from '../../records/AiPlaybookParts';
+import { GateChecklist } from '../assessment/GateChecklist';
+import { homeGateOf } from '../assessment/gateItems';
+import { useItemFilters } from '../assessment/useItemFilters';
+import { useItems } from '../api';
 import type { TabProps } from '../types';
 
 const useStyles = makeStyles({
@@ -47,6 +53,9 @@ function GatePanel(props: { transitionId: string; gate: GateOverview; caption: s
   const { gate } = props;
   const readiness = useReadiness(props.transitionId, gate.code);
   const isCurrent = gate.state === 'current';
+  const detail = useTransition(props.transitionId);
+  // Evaluation results belong to the AtD gate (AI types with eval metrics; failing ones block AtD).
+  const showEvals = gate.code === 'SG4_ATD' && detail.data?.has_eval_metrics === true;
 
   return (
     <SectionCard
@@ -93,7 +102,9 @@ function GatePanel(props: { transitionId: string; gate: GateOverview; caption: s
               transitionId={props.transitionId}
               readiness={readiness.data}
               isCurrent={isCurrent}
+              evalsBelow={showEvals}
             />
+            {showEvals && <EvalCard transitionId={props.transitionId} title="Evaluation results" />}
             {gate.state !== 'done' && (
               <DecisionPanel
                 transitionId={props.transitionId}
@@ -105,8 +116,11 @@ function GatePanel(props: { transitionId: string; gate: GateOverview; caption: s
           </>
         )}
 
-        <Subtitle2 as="h3">Deliverables due at this gate</Subtitle2>
-        <GateDeliverables transitionId={props.transitionId} gateCode={gate.code} />
+        <GateChecklist
+          transitionId={props.transitionId}
+          gateCode={gate.code}
+          upcoming={gate.state === 'upcoming'}
+        />
       </div>
     </SectionCard>
   );
@@ -117,8 +131,15 @@ export function GatesTab({ transitionId }: TabProps) {
   const s = useStyles();
   const gates = useGates(transitionId);
   const [params, setParams] = useSearchParams();
+  const ref = useReference();
+  // ?item=<ID> without ?gate=: open the gate panel that shows the item (see homeGateOf).
+  const { values, query } = useItemFilters();
+  const wanted = params.get('gate');
+  const needsItem = !!values.item && !wanted;
+  const items = useItems(transitionId, query);
 
-  if (gates.isLoading) return <LoadingState rows={6} />;
+  if (gates.isLoading || (needsItem && (items.isPending || !ref.data)))
+    return <LoadingState rows={6} />;
   if (gates.isError) return <ErrorState error={gates.error} />;
   if (!gates.data || gates.data.gates.length === 0)
     return <EmptyState message="No gates for this transition." />;
@@ -126,9 +147,12 @@ export function GatesTab({ transitionId }: TabProps) {
   const list = gates.data.gates;
   let n = 0;
   const captions = new Map(list.map((g) => [g.code, isClosure(g) ? 'Closure' : `Gate ${++n}`]));
-  const wanted = params.get('gate');
+  const gateOrder = (code: string) => ref.data?.gates.find((g) => g.code === code)?.order ?? 0;
+  const deepItem = needsItem ? items.data?.items.find((i) => i.item_id === values.item) : undefined;
+  const homeGate = deepItem ? homeGateOf(deepItem, gateOrder, gates.data.current_gate) : undefined;
   const selected =
     list.find((g) => g.code === wanted) ??
+    list.find((g) => g.code === homeGate) ??
     list.find((g) => g.code === gates.data.current_gate) ??
     list[0];
 

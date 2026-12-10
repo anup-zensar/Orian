@@ -158,7 +158,7 @@ export function NeedsAttentionCard({
               {critical.map((c) =>
                 attn(
                   `c-${c.item_id}`,
-                  `${base}/assessment?item=${encodeURIComponent(c.item_id)}`,
+                  `${base}/gates?item=${encodeURIComponent(c.item_id)}`,
                   'Critical gap',
                   `${c.item_id} ${c.title}`,
                 ),
@@ -166,7 +166,7 @@ export function NeedsAttentionCard({
               {keyMissing.map((k) =>
                 attn(
                   `km-${k.item_id}`,
-                  `${base}/assessment?item=${encodeURIComponent(k.item_id)}`,
+                  `${base}/gates?item=${encodeURIComponent(k.item_id)}`,
                   'Key deliverable',
                   `${k.item_id} ${k.title}`,
                   k.item_id,
@@ -175,7 +175,7 @@ export function NeedsAttentionCard({
               {keyOpen.map((k) =>
                 attn(
                   `k-${k.item_id}`,
-                  `${base}/assessment?item=${encodeURIComponent(k.item_id)}`,
+                  `${base}/gates?item=${encodeURIComponent(k.item_id)}`,
                   'Key deliverable',
                   `${k.item_id} ${k.title}`,
                   k.item_id,
@@ -184,7 +184,7 @@ export function NeedsAttentionCard({
               {open.map((c) =>
                 attn(
                   `o-${c.id}`,
-                  `${base}/conditions`,
+                  `${base}/gates`,
                   'Open condition',
                   `${c.id}${c.item_id ? ` (${c.item_id})` : ''}: ${c.text}`,
                 ),
@@ -192,7 +192,7 @@ export function NeedsAttentionCard({
               {pending.map((e) =>
                 attn(
                   `e-${e.ref}`,
-                  `${base}/conditions`,
+                  `${base}/gates`,
                   'Pending exception',
                   `${e.ref} (${optionLabel('exception_statuses', e.status)}): ${e.text}`,
                 ),
@@ -200,7 +200,7 @@ export function NeedsAttentionCard({
               {riskList.map((r) =>
                 attn(
                   `r-${r.id}`,
-                  `${base}/conditions`,
+                  `${base}/gaps`,
                   'Risk',
                   `${r.id} (${optionLabel('risk_ratings', r.rating)}): ${r.title}`,
                 ),
@@ -219,7 +219,7 @@ export function NeedsAttentionCard({
                 <li key={n.item_id} className={s.row}>
                   <Badge appearance="outline">{n.lens}</Badge>
                   <div className={s.text}>
-                    <AppLink to={`${base}/assessment?item=${encodeURIComponent(n.item_id)}`}>
+                    <AppLink to={`${base}/gates?item=${encodeURIComponent(n.item_id)}`}>
                       {n.item_id} {n.title}
                     </AppLink>
                     <Caption1 className={s.wrap}>
@@ -233,7 +233,7 @@ export function NeedsAttentionCard({
           {sorted.length > shown.length && (
             <Caption1>{sorted.length - shown.length} more open.</Caption1>
           )}
-          <AppLink to={`${base}/assessment`}>View all in Assessment</AppLink>
+          <AppLink to={`${base}/gates`}>View all in Gates</AppLink>
         </div>
       )}
     </SectionCard>

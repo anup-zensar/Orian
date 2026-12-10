@@ -8,6 +8,7 @@ import {
   DialogTitle,
   MessageBar,
   MessageBarBody,
+  Body1,
 } from '@fluentui/react-components';
 import { FormFull, FormGrid } from '../../components/layout/FormGrid';
 import { ReturnFocusDialog } from '../../components/ReturnFocusDialog';
@@ -19,11 +20,13 @@ import { ItemSelect } from './common';
 export function DependencyDialog(props: {
   transitionId: string;
   items: ItemOut[] | undefined;
+  /** Pre-selects the item that waits (opened from a row menu). */
+  initialItem?: string;
   onClose: () => void;
 }) {
   const patch = usePatchDependsOn(props.transitionId);
   const showError = useApiErrorToast();
-  const [itemId, setItemId] = useState('');
+  const [itemId, setItemId] = useState(props.initialItem ?? '');
   const [prereq, setPrereq] = useState('');
   const item = props.items?.find((i) => i.item_id === itemId);
   const already = !!item && (item.depends_on ?? []).includes(prereq);
@@ -39,7 +42,7 @@ export function DependencyDialog(props: {
     <ReturnFocusDialog open onOpenChange={(_, d) => !d.open && props.onClose()}>
       <DialogSurface style={{ maxWidth: 560, width: '95vw' }}>
         <DialogBody>
-          <DialogTitle>Add dependency</DialogTitle>
+          <DialogTitle>Dependencies</DialogTitle>
           <DialogContent>
             <FormGrid minColWidth={220}>
               <FormFull>
@@ -62,6 +65,38 @@ export function DependencyDialog(props: {
                   emptyLabel="Choose the prerequisite"
                 />
               </FormFull>
+              {item && (item.depends_on ?? []).length > 0 && (
+                <FormFull>
+                  <Body1 block>
+                    <strong>{item.item_id} waits for:</strong>
+                  </Body1>
+                  {(item.depends_on ?? []).map((p) => (
+                    <div key={p} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <Body1 style={{ flex: 1 }}>
+                        {p}
+                        {props.items?.find((i) => i.item_id === p)
+                          ? ` – ${props.items.find((i) => i.item_id === p)?.title}`
+                          : ''}
+                      </Body1>
+                      <Button
+                        size="small"
+                        disabled={patch.isPending}
+                        onClick={() =>
+                          patch.mutate(
+                            {
+                              transitionItemId: item.id,
+                              depends_on: (item.depends_on ?? []).filter((x) => x !== p),
+                            },
+                            { onError: showError },
+                          )
+                        }
+                      >
+                        Remove
+                      </Button>
+                    </div>
+                  ))}
+                </FormFull>
+              )}
               {problem && (
                 <FormFull>
                   <MessageBar intent="warning">

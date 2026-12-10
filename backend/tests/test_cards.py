@@ -58,7 +58,7 @@ def test_reminder_digest_repeats_items_and_tolerates_missing_values() -> None:
                 {"title": "Red-team report", "due_gate": "AtD"},
                 {"title": "Monitoring plan", "due_gate": "AtD"},
             ],
-            "deep_link": "http://localhost:5173/transitions/TR-0001/assessment?mine=1",
+            "deep_link": "http://localhost:5173/transitions/TR-0001/gates?mine=1",
         },
     )
     lines = [block["text"] for block in card["body"][2]["items"]]

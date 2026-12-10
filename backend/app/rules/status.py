@@ -104,7 +104,7 @@ def rule_violations(
     if check_design and status == COMPLIANT and design_effectiveness not in DE_OK_FOR_COMPLIANT:
         reasons.append(
             "'Compliant' needs Design effectiveness Yes or N/A - set it in the item details "
-            "(Assessment tab, expand the row)"
+            "(Gates tab, expand the row)"
         )
     if check_condition and status == COMPLIANT_WITH_CONDITIONS and not has_condition:
         reasons.append("'Compliant with conditions' needs a condition (owner, due gate and text)")

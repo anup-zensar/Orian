@@ -10,6 +10,7 @@ import {
 } from '@fluentui/react-components';
 import { Sparkle16Regular } from '@fluentui/react-icons';
 import { useNavigate } from 'react-router';
+import { plural } from '../../lib/format';
 import { Toolbar } from '../../components/layout/Toolbar';
 import { ai } from '../../theme/orionTheme';
 import { ActorBadge } from '../../components/ActorBadge';
@@ -23,6 +24,12 @@ import { useReference } from '../reference/api';
 import { itemStatusList, useOptionLabel, useRoleLabel } from '../reference/options';
 import type { Readiness, RecommendedAction } from './api';
 import { useItems } from '../workspace/api';
+import { DONE_STATUSES } from '../workspace/assessment/gateItems';
+import { RowActionDialog } from '../workspace/assessment/RowActionDialog';
+import { CloseConditionDialog } from '../records/ConditionDialogs';
+import { GuardedButton } from '../records/common';
+import { usePerm } from '../records/hooks';
+import { useConditions, useExceptions, type ConditionRow } from '../records/api';
 import { MODULE_LINKS } from './moduleLink';
 import { useDraftApprovalRequest, useDraftChaser, type Draft } from '../drafts/api';
 import type { Lens } from '../../theme/tokens';
@@ -121,6 +128,8 @@ export function ReadinessCard(props: {
   transitionId: string;
   readiness: Readiness;
   isCurrent: boolean;
+  /** The Evaluation results card is shown below, so this card only points to it. */
+  evalsBelow?: boolean;
 }) {
   const s = useStyles();
   const r = props.readiness;
@@ -139,6 +148,12 @@ export function ReadinessCard(props: {
   const access = useTransitionAccess(props.transitionId);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [showAll, setShowAll] = useState(false);
+  // forms that open in place: request an exception (recommended action), close a condition
+  const [exceptionFor, setExceptionFor] = useState<string | null>(null);
+  const [closing, setClosing] = useState<ConditionRow | null>(null);
+  const conditions = useConditions(props.transitionId);
+  const exceptions = useExceptions(props.transitionId);
+  const manageCond = usePerm('manage_conditions', props.transitionId);
   const keyOnly = r.key_only_mode === true;
   // evidence_validated per item, to show "Evidence attached" next to a missing key deliverable
   const allItems = useItems(props.transitionId, { all_gates: true });
@@ -151,7 +166,20 @@ export function ReadinessCard(props: {
   const evidenceLink = (itemId: string) =>
     `${base}/evidence?item=${encodeURIComponent(itemId)}&new=1`;
 
-  const itemLink = (itemId: string) => `${base}/assessment?item=${encodeURIComponent(itemId)}`;
+  const conditionRow = (id: string) => conditions.data?.find((c) => c.id === id);
+  const approvalId = (ref: string) =>
+    exceptions.data?.find((e) => e.ref === ref)?.approval_request_id ?? null;
+  // Closing a condition does not complete its item: the dialog warns when the item is still open.
+  const closingItem = (() => {
+    const it = closing?.item_id
+      ? (allItems.data?.items ?? []).find((i) => i.item_id === closing.item_id)
+      : undefined;
+    return it && !DONE_STATUSES.includes(it.status)
+      ? { item_id: it.item_id, status: optionLabel(itemStatusList(it.lens), it.status) }
+      : undefined;
+  })();
+
+  const itemLink = (itemId: string) => `${base}/gates?item=${encodeURIComponent(itemId)}`;
   const firstItem = (a: RecommendedAction) => a.item_ids[0];
 
   const runAction = (a: RecommendedAction) => {
@@ -173,9 +201,7 @@ export function ReadinessCard(props: {
         );
         return;
       case 'request_exception':
-        navigate(
-          `${base}/conditions?exception=1${firstItem(a) ? `&item=${encodeURIComponent(firstItem(a))}` : ''}`,
-        );
+        setExceptionFor(firstItem(a) ?? '');
         return;
       case 'open_ocet':
       case 'request_inputs':
@@ -390,12 +416,22 @@ export function ReadinessCard(props: {
           <ul className={s.list}>
             {r.open_conditions.map((c) => (
               <li key={c.id}>
-                <AppLink to={`${base}/conditions`}>{c.id}</AppLink> {c.text} ·{' '}
+                <strong>{c.id}</strong> {c.text} ·{' '}
                 <Caption1>
                   due {gateShort(c.due_gate)}
                   {c.owner ? ` · ${c.owner.name}` : ''}
-                  {c.item_id ? ` · item ${c.item_id}` : ''}
+                  {c.item_id ? ' · item ' : ''}
                 </Caption1>
+                {c.item_id && <AppLink to={itemLink(c.item_id)}>{c.item_id}</AppLink>}{' '}
+                {conditionRow(c.id) && (
+                  <GuardedButton
+                    size="small"
+                    reason={manageCond.reason}
+                    onClick={() => setClosing(conditionRow(c.id) ?? null)}
+                  >
+                    Close
+                  </GuardedButton>
+                )}
               </li>
             ))}
           </ul>
@@ -425,8 +461,15 @@ export function ReadinessCard(props: {
           <ul className={s.list}>
             {r.pending_exceptions.map((e) => (
               <li key={e.ref}>
-                <AppLink to={`${base}/conditions`}>{e.ref}</AppLink>
-                {e.item_id ? ` on ${e.item_id}` : ''} ·{' '}
+                {approvalId(e.ref) ? (
+                  <AppLink to={`/approvals?request=${encodeURIComponent(approvalId(e.ref) ?? '')}`}>
+                    {e.ref}
+                  </AppLink>
+                ) : (
+                  <strong>{e.ref}</strong>
+                )}
+                {e.item_id ? ' on ' : ''}
+                {e.item_id && <AppLink to={itemLink(e.item_id)}>{e.item_id}</AppLink>} ·{' '}
                 <Caption1>{optionLabel('exception_statuses', e.status)}</Caption1>
               </li>
             ))}
@@ -437,17 +480,25 @@ export function ReadinessCard(props: {
       {(r.failed_evals.length > 0 || r.unevaluated_evals > 0) && (
         <div className={s.group}>
           <Subtitle2 as="h4">Evaluation results</Subtitle2>
-          <ul className={s.list}>
-            {r.failed_evals.map((e) => (
-              <li key={e.metric_id}>
-                Eval metric below target: {e.metric_id} {e.metric} · result {e.result} (target{' '}
-                {e.target_text})
-              </li>
-            ))}
-            {r.unevaluated_evals > 0 && (
-              <li>{r.unevaluated_evals} mandatory metric(s) have no result yet</li>
-            )}
-          </ul>
+          {props.evalsBelow ? (
+            <Caption1>
+              {plural(r.failed_evals.length, 'metric')} below target
+              {r.unevaluated_evals > 0 ? `, ${r.unevaluated_evals} without a result` : ''}. See
+              Evaluation results below.
+            </Caption1>
+          ) : (
+            <ul className={s.list}>
+              {r.failed_evals.map((e) => (
+                <li key={e.metric_id}>
+                  Eval metric below target: {e.metric_id} {e.metric} · result {e.result} (target{' '}
+                  {e.target_text})
+                </li>
+              ))}
+              {r.unevaluated_evals > 0 && (
+                <li>{r.unevaluated_evals} mandatory metric(s) have no result yet</li>
+              )}
+            </ul>
+          )}
         </div>
       )}
 
@@ -543,6 +594,23 @@ export function ReadinessCard(props: {
           Orion only proposes. Each action opens a draft or a form; a person confirms every change.
         </Caption1>
       </div>
+
+      {exceptionFor !== null && (
+        <RowActionDialog
+          transitionId={props.transitionId}
+          action="exception"
+          itemId={exceptionFor}
+          onClose={() => setExceptionFor(null)}
+        />
+      )}
+      {closing && (
+        <CloseConditionDialog
+          transitionId={props.transitionId}
+          condition={closing}
+          openItem={closingItem}
+          onClose={() => setClosing(null)}
+        />
+      )}
 
       {draft && (
         <ApprovalDraftDialog

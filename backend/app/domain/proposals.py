@@ -429,7 +429,7 @@ def _execute(
         out = create_exception(
             tid, ExceptionCreateIn(item_id=p["item_id"], text=p["text"]), user, db
         )
-        return {"exception_id": out.ref}, f"/transitions/{tid}/conditions"
+        return {"exception_id": out.ref}, f"/transitions/{tid}/gates"
     if kind == "request_approval":
         from app.domain.drafts import draft_approval_request
 
@@ -478,7 +478,7 @@ def _execute(
         db.refresh(item)
         changed = [k for k in p["changes"] if before[k] != getattr(item, k, None)]
         return {"item_id": p["item_id"], "changed": changed}, (
-            f"/transitions/{tid}/assessment?item={p['item_id']}"
+            f"/transitions/{tid}/gates?item={p['item_id']}"
         )
     if kind == "add_evidence":
         from app.domain.evidence import add_evidence

@@ -39,8 +39,10 @@ import {
   useItems,
   usePatchAction,
   useReadiness,
+  useRisks,
   type ActionRow,
 } from '../../records/api';
+import { CreateRiskDialog } from '../../records/ConditionDialogs';
 import { GuardedButton } from '../../records/common';
 import { useRecordStyles, usePerm, useOwnerException, useUrlParams } from '../../records/hooks';
 import type { Lens } from '../../../theme/tokens';
@@ -59,7 +61,7 @@ interface GapCard {
 
 const DEFAULT_GAP_STATUSES = ['Gap', 'Non-compliant'];
 
-/** Gaps & actions tab (FR-032, spec 8.7 c): gaps with Orion recommendations, and the action table. */
+/** Gaps, risks & actions tab (FR-032, FR-035, spec 8.7 c): gaps with Orion recommendations, the risk register and the action table. */
 export function GapsTab({ transitionId }: TabProps) {
   const s = useRecordStyles();
   const optionLabel = useOptionLabel();
@@ -69,6 +71,7 @@ export function GapsTab({ transitionId }: TabProps) {
   const manage = usePerm('manage_actions', transitionId);
   const evidencePerm = usePerm('manage_evidence', transitionId);
   const sendDrafts = usePerm('send_drafts', transitionId);
+  const manageRisk = usePerm('manage_risks', transitionId);
   const rowReason = useOwnerException('manage_actions', manage.reason);
   const ref = useReference();
   const transition = useTransition(transitionId);
@@ -76,6 +79,8 @@ export function GapsTab({ transitionId }: TabProps) {
   const allItems = useItems(transitionId, { all_gates: 'true' });
   const readiness = useReadiness(transitionId);
   const actions = useActions(transitionId);
+  const risks = useRisks(transitionId);
+  const [riskOpen, setRiskOpen] = useState(false);
   const chaser = useChaserDraft(transitionId);
   const patchAction = usePatchAction(transitionId);
   const [prefill, setPrefill] = useState<ActionPrefill | undefined>();
@@ -137,7 +142,7 @@ export function GapsTab({ transitionId }: TabProps) {
     const attached = (row?.evidence_validated ?? 0) > 0;
     const finish =
       item.lens === 'Compliance'
-        ? `set Design effectiveness (Assessment tab, expand the row), then mark ${item.item_id} Compliant.`
+        ? `set Design effectiveness (Gates tab, expand the row), then mark ${item.item_id} Compliant.`
         : `mark ${item.item_id} Completed.`;
     return attached
       ? `Evidence attached. Next step: ${finish}`
@@ -217,8 +222,8 @@ export function GapsTab({ transitionId }: TabProps) {
     <div className={s.stack}>
       <PageHeader
         as="h2"
-        title="Gaps & actions"
-        subtitle="Open gaps and missing key deliverables up to the current gate, with next steps, and the action list."
+        title="Gaps, risks & actions"
+        subtitle="Open gaps and missing key deliverables up to the current gate, with next steps, the risk register and the action list."
         actions={
           <GuardedButton appearance="primary" reason={manage.reason} onClick={() => openCreate()}>
             Create action
@@ -306,6 +311,46 @@ export function GapsTab({ transitionId }: TabProps) {
               );
             })}
           </div>
+        )}
+      </SectionCard>
+
+      <SectionCard
+        title="Risk register"
+        actions={
+          <GuardedButton reason={manageRisk.reason} onClick={() => setRiskOpen(true)}>
+            Add risk
+          </GuardedButton>
+        }
+      >
+        {risks.isPending ? (
+          <LoadingState rows={2} />
+        ) : risks.isError ? (
+          <ErrorState error={risks.error} />
+        ) : risks.data.length === 0 ? (
+          <EmptyState message="No risks recorded." />
+        ) : (
+          <DataTable label="Risk register table">
+            <Table aria-label="Risk register" size="small" style={{ minWidth: 640 }}>
+              <TableHeader>
+                <TableRow>
+                  {['ID', 'Title', 'Rating', 'Decision', 'Linked items'].map((h) => (
+                    <TableHeaderCell key={h}>{h}</TableHeaderCell>
+                  ))}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {risks.data.map((r) => (
+                  <TableRow key={r.id}>
+                    <TableCell>{r.id}</TableCell>
+                    <TableCell>{r.title}</TableCell>
+                    <TableCell>{optionLabel('risk_ratings', r.rating)}</TableCell>
+                    <TableCell>{r.decision || '–'}</TableCell>
+                    <TableCell>{r.item_ids.join(', ') || '–'}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </DataTable>
         )}
       </SectionCard>
 
@@ -398,6 +443,13 @@ export function GapsTab({ transitionId }: TabProps) {
             itemId: prefill?.itemId ?? params.get('item') ?? undefined,
           }}
           onClose={closeDialog}
+        />
+      )}
+      {riskOpen && (
+        <CreateRiskDialog
+          transitionId={transitionId}
+          items={allItems.data?.items}
+          onClose={() => setRiskOpen(false)}
         />
       )}
       {!newOpen && editing && (

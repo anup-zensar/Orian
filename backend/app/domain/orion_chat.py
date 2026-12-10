@@ -496,7 +496,7 @@ def _owner_answer(db: Session, item_id: str, context_tid: str | None) -> list[An
     messages.append(
         LinkMessage(
             label=f"Open {item_id}",
-            href=f"/transitions/{first.transition_id}/assessment?item={item_id}",
+            href=f"/transitions/{first.transition_id}/gates?item={item_id}",
         )
     )
     return messages

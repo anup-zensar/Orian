@@ -76,6 +76,8 @@ interface Props {
   showMine?: boolean;
   /** Small message when invalid URL filters were dropped (from useUrlFilters). */
   notice?: string;
+  /** The AI / non-AI switch is not "All": Clear filters is then available too. */
+  kindActive?: boolean;
 }
 
 const YES_NO = [
@@ -120,7 +122,7 @@ function CustomFilter(props: { field: IntakeFieldRef; filters: UrlFilters; dropd
   return dropdown(key, field.label, choices);
 }
 
-export function FilterBar({ filters, update, clear, showMine, notice }: Props) {
+export function FilterBar({ filters, update, clear, showMine, notice, kindActive }: Props) {
   const s = useStyles();
   const ref = useReference();
   const optionLabel = useOptionLabel();
@@ -143,7 +145,7 @@ export function FilterBar({ filters, update, clear, showMine, notice }: Props) {
   );
   const [dismissed, setDismissed] = useState<string | null>(null);
   const tags = tileFilterTags(filters);
-  const hasAny = Object.keys(filters).length > 0;
+  const hasAny = Object.keys(filters).length > 0 || !!kindActive;
   const dropdown = (
     key: FilterKey | CustomFilterKey,
     label: string,

@@ -1,4 +1,4 @@
-"""AI playbook tab: eval targets/results, import eval results (mock) (FR-037). M4."""
+"""AI playbook eval (shown in the Gates tab, AtD panel): eval targets/results, import eval results (mock) (FR-037). M4."""
 
 from __future__ import annotations
 

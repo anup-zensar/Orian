@@ -304,19 +304,19 @@ CASES: dict[str, tuple[str, dict]] = {
 LEGACY: dict[str, dict[str, str]] = {
     "chaser_one": {
         "subject": "Action needed: DPIA <done> for Mobility Knowledge Agent <b> (AtD in 21 days)",
-        "body_html": '<p>Hi Tom &amp; Co,</p><p>Mobility Knowledge Agent &lt;b&gt; is heading to AtD in 21 days. Could you please update this item or let us know what is blocking you?</p><ul><li><a href="http://localhost:5173/transitions/TR-0001/assessment?item=S3-019">S3-019</a> DPIA &lt;done&gt; (due at AtD, Tom)</li></ul><p><a href="http://localhost:5173/transitions/TR-0001/assessment?item=S3-019">Open in Orion</a></p><p>Thank you,<br>Orion, on behalf of Asha Menon</p>',
+        "body_html": '<p>Hi Tom &amp; Co,</p><p>Mobility Knowledge Agent &lt;b&gt; is heading to AtD in 21 days. Could you please update this item or let us know what is blocking you?</p><ul><li><a href="http://localhost:5173/transitions/TR-0001/gates?item=S3-019">S3-019</a> DPIA &lt;done&gt; (due at AtD, Tom)</li></ul><p><a href="http://localhost:5173/transitions/TR-0001/gates?item=S3-019">Open in Orion</a></p><p>Thank you,<br>Orion, on behalf of Asha Menon</p>',
     },
     "chaser_two": {
         "subject": "Action needed: DPIA <done> and 1 other item for Mobility Knowledge Agent <b> (AtD overdue by 2 days)",
-        "body_html": '<p>Hi Tom &amp; Co,</p><p>Mobility Knowledge Agent &lt;b&gt; is heading to AtD overdue by 2 days. Could you please update these items or let us know what is blocking you?</p><ul><li><a href="http://localhost:5173/transitions/TR-0001/assessment?item=S3-019">S3-019</a> DPIA &lt;done&gt; (due at AtD, Tom)</li><li><a href="http://x/y?item=1">FW-006</a> Support model evidence (due at AtD)</li></ul><p><a href="http://x/y">Open in Orion</a></p><p>Thank you,<br>Orion, on behalf of Asha Menon</p>',
+        "body_html": '<p>Hi Tom &amp; Co,</p><p>Mobility Knowledge Agent &lt;b&gt; is heading to AtD overdue by 2 days. Could you please update these items or let us know what is blocking you?</p><ul><li><a href="http://localhost:5173/transitions/TR-0001/gates?item=S3-019">S3-019</a> DPIA &lt;done&gt; (due at AtD, Tom)</li><li><a href="http://x/y?item=1">FW-006</a> Support model evidence (due at AtD)</li></ul><p><a href="http://x/y">Open in Orion</a></p><p>Thank you,<br>Orion, on behalf of Asha Menon</p>',
     },
     "chaser_today": {
         "subject": "Action needed: DPIA <done> for Mobility Knowledge Agent <b> (AtO today)",
-        "body_html": '<p>Hi Tom &amp; Co,</p><p>Mobility Knowledge Agent &lt;b&gt; is heading to AtO today. Could you please update this item or let us know what is blocking you?</p><ul><li><a href="http://localhost:5173/transitions/TR-0001/assessment?item=S3-019">S3-019</a> DPIA &lt;done&gt; (due at AtD, Tom)</li></ul><p><a href="http://localhost:5173/transitions/TR-0001/assessment?item=S3-019">Open in Orion</a></p><p>Thank you,<br>Orion, on behalf of Asha Menon</p>',
+        "body_html": '<p>Hi Tom &amp; Co,</p><p>Mobility Knowledge Agent &lt;b&gt; is heading to AtO today. Could you please update this item or let us know what is blocking you?</p><ul><li><a href="http://localhost:5173/transitions/TR-0001/gates?item=S3-019">S3-019</a> DPIA &lt;done&gt; (due at AtD, Tom)</li></ul><p><a href="http://localhost:5173/transitions/TR-0001/gates?item=S3-019">Open in Orion</a></p><p>Thank you,<br>Orion, on behalf of Asha Menon</p>',
     },
     "chaser_noitems": {
         "subject": "Action needed: open items for Mobility Knowledge Agent <b>",
-        "body_html": '<p>Hi Tom &amp; Co,</p><p>Mobility Knowledge Agent &lt;b&gt; is heading to its next gate. Could you please update these items or let us know what is blocking you?</p><p><a href="http://localhost:5173/transitions/TR-0001/assessment?item=">Open in Orion</a></p><p>Thank you,<br>Orion, on behalf of Asha Menon</p>',
+        "body_html": '<p>Hi Tom &amp; Co,</p><p>Mobility Knowledge Agent &lt;b&gt; is heading to its next gate. Could you please update these items or let us know what is blocking you?</p><p><a href="http://localhost:5173/transitions/TR-0001/gates?item=">Open in Orion</a></p><p>Thank you,<br>Orion, on behalf of Asha Menon</p>',
     },
     "chaser_noname": {
         "subject": "Action needed: Support model evidence for T",
@@ -340,11 +340,11 @@ LEGACY: dict[str, dict[str, str]] = {
     },
     "reminder": {
         "subject": "Reminder: 2 open items for Mobility Knowledge Agent <b> (AtD in 5 days)",
-        "body_html": '<p>Hi Tom &amp; Co,</p><p>A friendly reminder that 2 items for Mobility Knowledge Agent &lt;b&gt; are still open.</p><ul><li><a href="http://localhost:5173/transitions/TR-0001/assessment?item=S3-019">S3-019</a> DPIA &lt;done&gt; (due at AtD, Tom)</li><li><a href="http://x/y?item=1">FW-006</a> Support model evidence (due at AtD)</li></ul><p>Thank you,<br>Orion, on behalf of Asha Menon</p>',
+        "body_html": '<p>Hi Tom &amp; Co,</p><p>A friendly reminder that 2 items for Mobility Knowledge Agent &lt;b&gt; are still open.</p><ul><li><a href="http://localhost:5173/transitions/TR-0001/gates?item=S3-019">S3-019</a> DPIA &lt;done&gt; (due at AtD, Tom)</li><li><a href="http://x/y?item=1">FW-006</a> Support model evidence (due at AtD)</li></ul><p>Thank you,<br>Orion, on behalf of Asha Menon</p>',
     },
     "reminder_one": {
         "subject": "Reminder: 1 open item for Mobility Knowledge Agent <b>",
-        "body_html": '<p>Hi Tom &amp; Co,</p><p>A friendly reminder that 1 item for Mobility Knowledge Agent &lt;b&gt; is still open.</p><ul><li><a href="http://localhost:5173/transitions/TR-0001/assessment?item=S3-019">S3-019</a> DPIA &lt;done&gt; (due at AtD, Tom)</li></ul><p>Thank you,<br>Orion, on behalf of Asha Menon</p>',
+        "body_html": '<p>Hi Tom &amp; Co,</p><p>A friendly reminder that 1 item for Mobility Knowledge Agent &lt;b&gt; is still open.</p><ul><li><a href="http://localhost:5173/transitions/TR-0001/gates?item=S3-019">S3-019</a> DPIA &lt;done&gt; (due at AtD, Tom)</li></ul><p>Thank you,<br>Orion, on behalf of Asha Menon</p>',
     },
     "pending_step": {
         "subject": "Reminder: AtD approval for Mobility Knowledge Agent <b> is waiting for you",
@@ -352,7 +352,7 @@ LEGACY: dict[str, dict[str, str]] = {
     },
     "monitoring": {
         "subject": "Monitoring requirements for Mobility Knowledge Agent <b>",
-        "body_html": '<p>Hi Tom &amp; Co,</p><p>Mobility Knowledge Agent &lt;b&gt; is in the design stage. Please capture the monitoring requirements below with the team.</p><ul><li><a href="http://localhost:5173/transitions/TR-0001/assessment?item=S3-019">S3-019</a> DPIA &lt;done&gt; (due at AtD, Tom)</li><li><a href="http://x/y?item=1">FW-006</a> Support model evidence</li></ul><p><a href="http://x/m">Open in Orion</a></p><p>Thank you,<br>Orion, on behalf of Asha Menon</p>',
+        "body_html": '<p>Hi Tom &amp; Co,</p><p>Mobility Knowledge Agent &lt;b&gt; is in the design stage. Please capture the monitoring requirements below with the team.</p><ul><li><a href="http://localhost:5173/transitions/TR-0001/gates?item=S3-019">S3-019</a> DPIA &lt;done&gt; (due at AtD, Tom)</li><li><a href="http://x/y?item=1">FW-006</a> Support model evidence</li></ul><p><a href="http://x/m">Open in Orion</a></p><p>Thank you,<br>Orion, on behalf of Asha Menon</p>',
     },
     "support_model": {
         "subject": "Create support model now?",
@@ -364,7 +364,7 @@ LEGACY: dict[str, dict[str, str]] = {
     },
     "input_request": {
         "subject": "Input needed: 2 inputs for Mobility Knowledge Agent <b>",
-        "body_html": '<p>Hi Tom &amp; Co,</p><p>To complete the estimate for Mobility Knowledge Agent &lt;b&gt; we still need your input on:</p><ul><li><a href="http://localhost:5173/transitions/TR-0001/assessment?item=L1">L1</a> Hosting cost</li><li><a href="http://localhost:5173/transitions/TR-0001/assessment?item=L2">L2</a> Licences</li></ul><p>Please reply with the figures or add them directly in Orion.</p><p>Thank you,<br>Orion, on behalf of Asha Menon</p>',
+        "body_html": '<p>Hi Tom &amp; Co,</p><p>To complete the estimate for Mobility Knowledge Agent &lt;b&gt; we still need your input on:</p><ul><li><a href="http://localhost:5173/transitions/TR-0001/gates?item=L1">L1</a> Hosting cost</li><li><a href="http://localhost:5173/transitions/TR-0001/gates?item=L2">L2</a> Licences</li></ul><p>Please reply with the figures or add them directly in Orion.</p><p>Thank you,<br>Orion, on behalf of Asha Menon</p>',
     },
     "approval": {
         "subject": "Approval request: AtD for Mobility Knowledge Agent <b>",

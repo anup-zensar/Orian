@@ -49,21 +49,21 @@ export function TypeFields(props: {
           onChange={(v) => onChange({ checklists: v })}
         />
       </FormFull>
-      <Field hint="Adds a risk-tier step before scope.">
+      <Field hint="Adds a risk-tier step before scope and a Risk tier card on the Overview tab.">
         <Switch
           label="Requires tiering"
           checked={draft.requires_tiering}
           onChange={(_, d) => onChange({ requires_tiering: d.checked })}
         />
       </Field>
-      <Field hint="Adds the AI playbook tab and the AI profile form.">
+      <Field hint="Shows the AI profile form on the Overview tab.">
         <Switch
           label="Has an AI profile"
           checked={draft.has_ai_profile}
           onChange={(_, d) => onChange({ has_ai_profile: d.checked })}
         />
       </Field>
-      <Field hint="Adds evaluation targets that are checked per tier.">
+      <Field hint="Adds evaluation results to the AtD gate; targets are checked per tier.">
         <Switch
           label="Has eval metrics"
           checked={draft.has_eval_metrics}

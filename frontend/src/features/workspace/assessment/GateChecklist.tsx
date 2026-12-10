@@ -1,3 +1,6 @@
+// "Checklist items" of one gate on the Gates tab: filters, items grouped by lens, bulk actions for
+// the OR focal and, on the current gate, the open items that were due at earlier gates. One list,
+// one editor (ItemRow + useItemEditor); item deep links (?item=) highlight and open the row.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Body1,
@@ -7,11 +10,11 @@ import {
   MessageBar,
   MessageBarBody,
   Select,
+  Subtitle2,
   Toast,
   ToastBody,
   ToastTitle,
   makeStyles,
-  mergeClasses,
   tokens,
   useToastController,
 } from '@fluentui/react-components';
@@ -27,14 +30,13 @@ import { useReference } from '../../reference/api';
 import { useTransition } from '../../transition/api';
 import { useUsers } from '../../users/api';
 import { useBulkItems, useItems, type ItemOut } from '../api';
-import { AssessmentFilters } from '../assessment/AssessmentFilters';
-import { GateSummaryBar } from '../assessment/GateSummaryBar';
-import { ItemRow } from '../assessment/ItemRow';
-import { ROW_GRID, ROW_MIN_WIDTH } from '../assessment/rowLayout';
-import { NaDialog } from '../assessment/StatusDialogs';
-import { useItemEditor } from '../assessment/useItemEditor';
-import { useAssessmentFilters } from '../assessment/useAssessmentFilters';
-import type { TabProps } from '../types';
+import { ItemFilters } from './ItemFilters';
+import { ItemRow } from './ItemRow';
+import { ROW_GRID, ROW_MIN_WIDTH } from './rowLayout';
+import { NaDialog } from './StatusDialogs';
+import { isOpenItem } from './gateItems';
+import { useItemEditor } from './useItemEditor';
+import { useItemFilters } from './useItemFilters';
 
 const useStyles = makeStyles({
   scroller: {
@@ -55,11 +57,20 @@ const useStyles = makeStyles({
   gateHead: {
     display: 'flex',
     alignItems: 'center',
+    flexWrap: 'wrap',
     gap: tokens.spacingHorizontalS,
     padding: `${tokens.spacingVerticalXS} ${tokens.spacingHorizontalS}`,
     backgroundColor: tokens.colorBrandBackground2,
     borderBottom: `1px solid ${tokens.colorNeutralStroke2}`,
     fontWeight: tokens.fontWeightSemibold,
+  },
+  subHead: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: tokens.spacingHorizontalS,
+    padding: `${tokens.spacingVerticalXXS} ${tokens.spacingHorizontalM}`,
+    backgroundColor: tokens.colorNeutralBackground3,
+    borderBottom: `1px solid ${tokens.colorNeutralStroke2}`,
   },
   lensHead: {
     display: 'flex',
@@ -75,17 +86,19 @@ const useStyles = makeStyles({
     alignItems: 'center',
     gap: tokens.spacingHorizontalM,
     padding: tokens.spacingVerticalS,
-    marginBottom: tokens.spacingVerticalM,
     backgroundColor: tokens.colorNeutralBackground3,
     borderRadius: tokens.borderRadiusMedium,
   },
-  note: { marginBottom: tokens.spacingVerticalS },
 });
 
+interface LensGroup {
+  lens: string;
+  items: ItemOut[];
+}
 interface GateGroup {
   gate: string;
   short: string;
-  lenses: { lens: string; items: ItemOut[] }[];
+  lenses: LensGroup[];
   count: number;
 }
 
@@ -109,12 +122,19 @@ function groupItems(items: ItemOut[]): GateGroup[] {
   return groups;
 }
 
-const LARGE_LIST = 120;
+const LARGE_EARLIER = 60;
 
-/** Assessment tab (FR-031, spec 8.7 b): filterable checklist grouped by gate and lens. */
-export function AssessmentTab({ transitionId }: TabProps) {
+export function GateChecklist({
+  transitionId,
+  gateCode,
+  upcoming,
+}: {
+  transitionId: string;
+  gateCode: string;
+  upcoming: boolean;
+}) {
   const s = useStyles();
-  const { values, query, update, clear, activeCount } = useAssessmentFilters();
+  const { values, query, update, clear, activeCount } = useItemFilters();
   const detail = useTransition(transitionId);
   const ref = useReference();
   const users = useUsers();
@@ -127,25 +147,43 @@ export function AssessmentTab({ transitionId }: TabProps) {
 
   const [bulkNaOpen, setBulkNaOpen] = useState(false);
   const [selected, setSelected] = useState<Set<number>>(new Set());
-  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [bulkOwner, setBulkOwner] = useState('');
+  const [earlierToggled, setEarlierToggled] = useState<boolean | undefined>();
+
+  const currentGate = detail.data?.current_gate ?? '';
+  const isCurrent = gateCode === currentGate;
+  const gateOrder = useCallback(
+    (code: string) => ref.data?.gates.find((g) => g.code === code)?.order ?? 0,
+    [ref.data?.gates],
+  );
+  const currentOrder = gateOrder(currentGate);
 
   const list = items.data?.items;
-  const groups = useMemo(() => groupItems(list ?? []), [list]);
-  const defaultCollapsed = useCallback(
-    (g: GateGroup) =>
-      (list?.length ?? 0) > LARGE_LIST &&
-      g.gate !== detail.data?.current_gate &&
-      !g.lenses.some((l) => l.items.some((i) => i.item_id === values.item)),
-    [list, detail.data?.current_gate, values.item],
+  // Excluded items only show on request (or when a deep link points at one).
+  const visible = useMemo(
+    () =>
+      (list ?? []).filter(
+        (i) => values.excluded || i.item_id === values.item || i.applicability !== 'Not applicable',
+      ),
+    [list, values.excluded, values.item],
   );
-  const isCollapsed = (g: GateGroup) => collapsed[g.gate] ?? defaultCollapsed(g);
+  const dueHere = useMemo(() => visible.filter((i) => i.gate === gateCode), [visible, gateCode]);
+  const earlier = useMemo(
+    () =>
+      isCurrent ? visible.filter((i) => gateOrder(i.gate) < currentOrder && isOpenItem(i)) : [],
+    [visible, isCurrent, gateOrder, currentOrder],
+  );
+  const dueLenses = useMemo(() => groupItems(dueHere)[0]?.lenses ?? [], [dueHere]);
+  const earlierGroups = useMemo(() => groupItems(earlier), [earlier]);
+  const shown = [...dueHere, ...earlier];
+  const deepInEarlier = earlier.some((i) => i.item_id === values.item);
+  const earlierOpen = earlierToggled ?? (earlier.length <= LARGE_EARLIER || deepInEarlier);
 
   // deep link: scroll to the row once it is rendered
   const scrolledFor = useRef('');
+  const hasRow = shown.some((i) => i.item_id === values.item);
   useEffect(() => {
-    if (!values.item || !list || scrolledFor.current === values.item) return;
-    if (!list.some((i) => i.item_id === values.item)) return;
+    if (!values.item || !hasRow || scrolledFor.current === values.item) return;
     const target = values.item;
     const go = () =>
       document
@@ -164,7 +202,7 @@ export function AssessmentTab({ transitionId }: TabProps) {
       window.clearTimeout(t2);
       window.cancelAnimationFrame(raf);
     };
-  }, [values.item, list]);
+  }, [values.item, hasRow]);
 
   const onSelect = useCallback((id: number, checked: boolean) => {
     setSelected((prev) => {
@@ -205,10 +243,34 @@ export function AssessmentTab({ transitionId }: TabProps) {
       },
     );
 
-  const gateShort = (code: string) => ref.data?.gates.find((g) => g.code === code)?.short ?? code;
-  const currentOrder =
-    ref.data?.gates.find((g) => g.code === detail.data?.current_gate)?.order ?? 0;
-  const allShownIds = (list ?? []).map((i) => i.id);
+  const row = (it: ItemOut) => (
+    <ItemRow
+      key={it.id}
+      item={it}
+      transitionId={transitionId}
+      selectable={isFocal}
+      selected={selected.has(it.id)}
+      highlighted={it.item_id === values.item}
+      autoOpen={it.item_id === values.item}
+      busy={busyId === it.id}
+      deOptions={deOptions}
+      perms={perms}
+      onSelect={onSelect}
+      onStatus={editor.onStatus}
+      onDesignEffectiveness={editor.onDesignEffectiveness}
+      onInclude={editor.onInclude}
+      onAction={editor.onAction}
+    />
+  );
+  const lensBlock = (l: LensGroup) => (
+    <div key={l.lens}>
+      <div className={s.lensHead}>
+        <LensChip lens={l.lens as Lens} />
+        <Caption1>{plural(l.items.length, 'item')}</Caption1>
+      </div>
+      {l.items.map(row)}
+    </div>
+  );
 
   if (detail.data && !detail.data.assessment_launched)
     return (
@@ -220,7 +282,8 @@ export function AssessmentTab({ transitionId }: TabProps) {
 
   return (
     <>
-      <AssessmentFilters
+      <Subtitle2 as="h3">Checklist items</Subtitle2>
+      <ItemFilters
         values={values}
         update={update}
         clear={clear}
@@ -228,18 +291,10 @@ export function AssessmentTab({ transitionId }: TabProps) {
         hasAiPlaybook={!!detail.data?.requires_tiering}
       />
 
-      {data && (
-        <GateSummaryBar
-          transitionId={transitionId}
-          gateShort={gateShort(data.gate)}
-          summary={data.summary}
-        />
-      )}
-
       {editor.overlays}
 
       {data && data.items.length > 0 && !data.items.some((i) => i.can_edit) && (
-        <MessageBar intent="info" className={s.note}>
+        <MessageBar intent="info">
           <MessageBarBody>
             You can view but not edit these items:{' '}
             {data.items.find((i) => i.edit_denied_reason)?.edit_denied_reason ??
@@ -249,7 +304,7 @@ export function AssessmentTab({ transitionId }: TabProps) {
       )}
 
       {data && data.excluded_count > 0 && !values.excluded && (
-        <Body1 className={s.note}>
+        <Body1>
           {plural(data.excluded_by_tier_count || data.excluded_count, 'item')} not applicable
           {data.excluded_by_tier_count && tier ? ` for Tier ${tier}` : ''}{' '}
           <Link as="button" onClick={() => update({ excluded: true })}>
@@ -287,24 +342,29 @@ export function AssessmentTab({ transitionId }: TabProps) {
           </Button>
         </div>
       )}
-      {isFocal && selected.size === 0 && allShownIds.length > 0 && (
-        <Button
-          appearance="outline"
-          size="small"
-          style={{ marginBottom: 8 }}
-          onClick={() => setSelected(new Set(allShownIds))}
-        >
-          Select all {allShownIds.length} shown
-        </Button>
+      {isFocal && selected.size === 0 && shown.length > 0 && (
+        <div>
+          <Button
+            appearance="outline"
+            size="small"
+            onClick={() => setSelected(new Set(shown.map((i) => i.id)))}
+          >
+            Select all {shown.length} shown
+          </Button>
+        </div>
       )}
 
       {items.isPending ? (
-        <LoadingState rows={8} />
+        <LoadingState rows={4} />
       ) : items.error ? (
         <ErrorState error={items.error} />
-      ) : groups.length === 0 ? (
+      ) : shown.length === 0 ? (
         <EmptyState
-          message="No checklist items match these filters."
+          message={
+            activeCount > 0
+              ? 'No checklist items match these filters.'
+              : 'No checklist items are due at this gate.'
+          }
           action={activeCount > 0 ? <Button onClick={clear}>Clear filters</Button> : undefined}
         />
       ) : (
@@ -320,56 +380,41 @@ export function AssessmentTab({ transitionId }: TabProps) {
               <span>Status</span>
               <span />
             </div>
-            {groups.map((g) => {
-              const hidden = isCollapsed(g);
-              return (
-                <div key={g.gate} role="rowgroup">
-                  <div className={s.gateHead}>
-                    <Button
-                      appearance="transparent"
-                      size="small"
-                      icon={hidden ? <ChevronRight20Regular /> : <ChevronDown20Regular />}
-                      aria-expanded={!hidden}
-                      onClick={() => setCollapsed((c) => ({ ...c, [g.gate]: !hidden }))}
-                    >
-                      {g.short}
-                    </Button>
-                    <Caption1>
-                      {plural(g.count, 'item')} due at this gate
-                      {(ref.data?.gates.find((x) => x.code === g.gate)?.order ?? 0) >
-                        currentOrder && ' · Upcoming, not counted in readiness yet'}
-                    </Caption1>
-                  </div>
-                  {!hidden &&
-                    g.lenses.map((l) => (
-                      <div key={l.lens}>
-                        <div className={mergeClasses(s.lensHead)}>
-                          <LensChip lens={l.lens as Lens} />
-                          <Caption1>{plural(l.items.length, 'item')}</Caption1>
-                        </div>
-                        {l.items.map((it) => (
-                          <ItemRow
-                            key={it.id}
-                            item={it}
-                            transitionId={transitionId}
-                            selectable={isFocal}
-                            selected={selected.has(it.id)}
-                            highlighted={it.item_id === values.item}
-                            autoOpen={it.item_id === values.item}
-                            busy={busyId === it.id}
-                            deOptions={deOptions}
-                            perms={perms}
-                            onSelect={onSelect}
-                            onStatus={editor.onStatus}
-                            onDesignEffectiveness={editor.onDesignEffectiveness}
-                            onInclude={editor.onInclude}
-                          />
-                        ))}
-                      </div>
-                    ))}
+            {dueHere.length > 0 && (
+              <div role="rowgroup">
+                <div className={s.gateHead}>
+                  <span>{plural(dueHere.length, 'item')} due at this gate</span>
+                  {upcoming && <Caption1>Upcoming, not counted in readiness yet</Caption1>}
                 </div>
-              );
-            })}
+                {dueLenses.map(lensBlock)}
+              </div>
+            )}
+            {earlier.length > 0 && (
+              <div role="rowgroup">
+                <div className={s.gateHead}>
+                  <Button
+                    appearance="transparent"
+                    size="small"
+                    icon={earlierOpen ? <ChevronDown20Regular /> : <ChevronRight20Regular />}
+                    aria-expanded={earlierOpen}
+                    onClick={() => setEarlierToggled(!earlierOpen)}
+                  >
+                    Open items from earlier gates ({earlier.length})
+                  </Button>
+                  <Caption1>Due at an earlier gate and still open</Caption1>
+                </div>
+                {earlierOpen &&
+                  earlierGroups.map((g) => (
+                    <div key={g.gate}>
+                      <div className={s.subHead}>
+                        <strong>{g.short}</strong>
+                        <Caption1>{plural(g.count, 'item')}</Caption1>
+                      </div>
+                      {g.lenses.map(lensBlock)}
+                    </div>
+                  ))}
+              </div>
+            )}
           </div>
         </div>
       )}

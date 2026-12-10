@@ -210,7 +210,13 @@ function StatusBadge({ status }: { status: EvalRow['status'] }) {
 }
 
 /** Eval metrics table with manual entry, mock import and the targets banner (spec 8.7 j). */
-export function EvalCard({ transitionId }: { transitionId: string }) {
+export function EvalCard({
+  transitionId,
+  title = 'Evaluation metrics',
+}: {
+  transitionId: string;
+  title?: string;
+}) {
   const s = useRecordStyles();
   const q = useEvalMetrics(transitionId);
   const save = useSaveEvalResults(transitionId);
@@ -235,7 +241,7 @@ export function EvalCard({ transitionId }: { transitionId: string }) {
 
   return (
     <SectionCard
-      title="Evaluation metrics"
+      title={title}
       actions={
         <div className={s.row}>
           <GuardedButton

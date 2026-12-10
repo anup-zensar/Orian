@@ -1399,7 +1399,7 @@
           "scope"
         ],
         "summary": "Launch Assessment",
-        "description": "Launch the readiness assessment (FR-022, BR-010). 403 without CONFIRM_SCOPE; 404 unknown id.\n\n409 with reasons: \"Assessment already launched\"; \"Propose a tier before launching\" when the flavour\nrequires tiering and no tier is proposed. Creates TransitionItems from\n``assemble_checklist(library, project_type, portfolio, tier, flavour checklists, roles)`` using the\nconfirmed tier, else the proposed one; applies Transition.scope_decisions (Yes -> Applies, No ->\nNot applicable with na_reason, status via na_status_for; excluded_by None); owners per BR-010\nstep 6; sets assessment_launched_at (app clock). Audit Human \"Assessment launched\" with counts.\nReturns {transition_id, counts (summarize_counts), redirect \"/transitions/<id>/assessment\"}.",
+        "description": "Launch the readiness assessment (FR-022, BR-010). 403 without CONFIRM_SCOPE; 404 unknown id.\n\n409 with reasons: \"Assessment already launched\"; \"Propose a tier before launching\" when the flavour\nrequires tiering and no tier is proposed. Creates TransitionItems from\n``assemble_checklist(library, project_type, portfolio, tier, flavour checklists, roles)`` using the\nconfirmed tier, else the proposed one; applies Transition.scope_decisions (Yes -> Applies, No ->\nNot applicable with na_reason, status via na_status_for; excluded_by None); owners per BR-010\nstep 6; sets assessment_launched_at (app clock). Audit Human \"Assessment launched\" with counts.\nReturns {transition_id, counts (summarize_counts), redirect \"/transitions/<id>/gates\"}.",
         "operationId": "launch_assessment_api_v1_transitions__transition_id__launch_assessment_post",
         "parameters": [
           {
@@ -20797,7 +20797,7 @@
           "redirect": {
             "type": "string",
             "title": "Redirect",
-            "description": "\"/transitions/<id>/assessment\""
+            "description": "\"/transitions/<id>/gates\""
           }
         },
         "type": "object",

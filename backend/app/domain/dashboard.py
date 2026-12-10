@@ -176,7 +176,7 @@ def build_my_work(
                 gap_severity=item.gap_severity if is_gap(item) else None,
                 due_label=_due_label_item(m),
                 due_date=m.transition.next_decision_date,
-                link=f"/transitions/{m.id}/assessment?item={item.playbook_item_id}",
+                link=f"/transitions/{m.id}/gates?item={item.playbook_item_id}",
             )
             if is_gap(item) and item.gap_severity == critical_severity:
                 critical.append(row)

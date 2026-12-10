@@ -67,7 +67,7 @@ def subject_link(request: ApprovalRequest) -> str:
     tab = {
         "AtD": "gates",
         "AtO": "gates",
-        "EXCEPTION": "conditions",
+        "EXCEPTION": "gates",
         "OCET": "ocet",
         "SUPPORT_MODEL": "support-model",
     }.get(request.type, "gates")

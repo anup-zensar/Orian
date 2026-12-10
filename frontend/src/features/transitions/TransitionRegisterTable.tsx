@@ -17,6 +17,7 @@ import {
   TableHeader,
   TableHeaderCell,
   TableRow,
+  Tooltip,
   makeStyles,
   tokens,
   type TableColumnId,
@@ -28,7 +29,7 @@ import { DataTable } from '../../components/DataTable';
 import { RagChip } from '../../components/RagChip';
 import dayjs from 'dayjs';
 import { formatDate, plural, toRag } from '../../lib/format';
-import { lensColors, ragColors, type Lens } from '../../theme/tokens';
+import { ragColors, type Lens } from '../../theme/tokens';
 import type { IntakeFieldRef, TransitionSummary } from '../../api/types';
 import { useReference } from '../reference/api';
 import { useIntakeFields, useOptionLabel } from '../reference/options';
@@ -52,16 +53,15 @@ const useStyles = makeStyles({
   name: { display: 'flex', flexDirection: 'column', minWidth: 0 },
   nameLine: { display: 'inline-flex', alignItems: 'center', gap: tokens.spacingHorizontalXS },
   star: { color: ragColors.Amber.border, display: 'inline-flex' },
-  lenses: { display: 'flex', flexDirection: 'column', gap: '2px', width: '140px' },
-  lens: { display: 'flex', alignItems: 'center', gap: tokens.spacingHorizontalXS },
-  lensName: {
-    width: '62px',
-    fontSize: '11px',
-    fontWeight: tokens.fontWeightSemibold,
+  overall: { display: 'flex', flexDirection: 'column', gap: '3px', width: '72px' },
+  track: {
+    display: 'block',
+    height: '6px',
+    borderRadius: '3px',
+    overflow: 'hidden',
+    backgroundColor: tokens.colorNeutralBackground5,
   },
-  track: { flexGrow: 1, minWidth: '30px', height: '6px', borderRadius: '3px', overflow: 'hidden' },
-  fill: { height: '100%' },
-  pct: { width: '32px', textAlign: 'right', fontSize: '11px' },
+  fill: { display: 'block', height: '100%', backgroundColor: tokens.colorNeutralForeground2 },
   critical: { color: ragColors.Red.foreground, fontWeight: tokens.fontWeightSemibold },
   cell: { display: 'flex', flexDirection: 'column' },
   nowrap: { whiteSpace: 'nowrap' },
@@ -84,37 +84,26 @@ interface Column {
 
 const RAG_ORDER: Record<string, number> = { Red: 0, Amber: 1, Green: 2, Grey: 3 };
 
-// Written in full, in the order the client asked for.
+// Written in full, in the order the client asked for (used in the tooltip and the CSV text).
 const LENSES: Lens[] = ['Business', 'Compliance', 'Technical'];
 
-/** Three mini bars; each carries its name and a % label, so colour is never the only signal. */
-function LensBars({ t }: { t: TransitionSummary }) {
+/** Overall readiness only: % and one thin bar. The lens breakdown sits in the tooltip. */
+function OverallReadiness({ t }: { t: TransitionSummary }) {
   const s = useStyles();
+  const detail = LENSES.map((l) => `${l} ${t.lens_readiness[l]}%`).join(' · ');
   return (
-    <div className={s.lenses} role="group" aria-label="Readiness by lens">
-      {LENSES.map((lens) => {
-        const pct = t.lens_readiness[lens];
-        const c = lensColors[lens];
-        return (
-          <div key={lens} className={s.lens}>
-            <span className={s.lensName} style={{ color: c.foreground }}>
-              {lens}
-            </span>
-            <span className={s.track} style={{ backgroundColor: c.background }} aria-hidden>
-              <span
-                className={s.fill}
-                style={{
-                  display: 'block',
-                  width: `${Math.min(100, pct)}%`,
-                  backgroundColor: c.border,
-                }}
-              />
-            </span>
-            <span className={s.pct}>{pct}%</span>
-          </div>
-        );
-      })}
-    </div>
+    <Tooltip content={detail} relationship="description">
+      <div
+        className={s.overall}
+        tabIndex={0}
+        aria-label={`Overall readiness ${t.overall_readiness}%`}
+      >
+        <strong>{t.overall_readiness}%</strong>
+        <span className={s.track} aria-hidden>
+          <span className={s.fill} style={{ width: `${Math.min(100, t.overall_readiness)}%` }} />
+        </span>
+      </div>
+    </Tooltip>
   );
 }
 
@@ -237,12 +226,7 @@ function useColumns(): Column[] {
       text: (t) =>
         `${t.overall_readiness}% (${LENSES.map((l) => `${l} ${t.lens_readiness[l]}%`).join(', ')})`,
       sort: (t) => t.overall_readiness,
-      cell: (t) => (
-        <div className={s.cell}>
-          <strong>{t.overall_readiness}%</strong>
-          <LensBars t={t} />
-        </div>
-      ),
+      cell: (t) => <OverallReadiness t={t} />,
     },
     {
       id: 'gaps',

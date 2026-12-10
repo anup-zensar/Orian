@@ -38,6 +38,7 @@ import { fieldState, useIntakeFields, useOptionLabel } from '../../reference/opt
 import { useUsers } from '../../users/api';
 import { useTransition, type TransitionDetail } from '../../transition/api';
 import { useAudit, useGatesOverview } from '../api';
+import { AiProfileCard, TierCard } from '../../records/AiPlaybookParts';
 import { NeedsAttentionCard } from './NeedsAttentionCard';
 import { itemCountsParts } from '../itemCounts';
 import type { TabProps } from '../types';
@@ -141,7 +142,7 @@ function LensCards({ detail }: { detail: TransitionDetail }) {
               </Badge>
             </div>
             <Caption1>{l.question}</Caption1>
-            <AppLink to={`${base}/assessment?lens=${l.lens}`}>View {l.lens} items</AppLink>
+            <AppLink to={`${base}/gates?lens=${l.lens}`}>View {l.lens} items</AppLink>
           </section>
         );
       })}
@@ -384,6 +385,8 @@ export function OverviewTab({ transitionId }: TabProps) {
           currentShort={detail.current_gate_short}
         />
         <CustomFieldsCard detail={detail} />
+        {detail.requires_tiering && <TierCard transition={detail} />}
+        {detail.has_ai_profile && <AiProfileCard transitionId={detail.id} />}
         <RecentActivity id={detail.id} />
         <GateSummary id={detail.id} />
       </div>

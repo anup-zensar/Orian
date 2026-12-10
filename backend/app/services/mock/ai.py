@@ -192,7 +192,7 @@ def _dashboard_insights(data: Mapping[str, Any]) -> list[dict[str, Any]]:
                 f"{_when(f)}",
                 "warning",
                 f["id"],
-                [_link("Open assessment", f"/transitions/{f['id']}/assessment")],
+                [_link("Open checklist", f"/transitions/{f['id']}/gates")],
             )
         )
     if not out:
@@ -298,7 +298,7 @@ def _transition_insights(data: Mapping[str, Any]) -> list[dict[str, Any]]:
             f"Lowest lens: {f['lowest_lens']} at {f['lowest_lens_pct']}%.",
             "warning" if f["lowest_lens_pct"] < 70 else "info",
             tid,
-            [_link("Open assessment", f"/transitions/{tid}/assessment")],
+            [_link("Open checklist", f"/transitions/{tid}/gates")],
         )
     )
     if f["blocker_note"]:

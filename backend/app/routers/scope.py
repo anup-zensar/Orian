@@ -88,7 +88,7 @@ def launch_assessment(
     confirmed tier, else the proposed one; applies Transition.scope_decisions (Yes -> Applies, No ->
     Not applicable with na_reason, status via na_status_for; excluded_by None); owners per BR-010
     step 6; sets assessment_launched_at (app clock). Audit Human "Assessment launched" with counts.
-    Returns {transition_id, counts (summarize_counts), redirect "/transitions/<id>/assessment"}.
+    Returns {transition_id, counts (summarize_counts), redirect "/transitions/<id>/gates"}.
     """
     from app.domain import scope as scope_domain
     from app.domain.intake import get_transition

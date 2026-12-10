@@ -1,6 +1,6 @@
 // The one item editor: status changes, N/A, gap and condition dialogs, evidence-needed notice.
-// Used by the Assessment tab and by each gate's "Deliverables due at this gate", so edits are the
-// same everywhere and both views refresh together (one mutation, one query invalidation).
+// Used by each gate's "Checklist items" on the Gates tab: status changes, row-menu forms
+// (condition, exception, dependency) and the Evidence-needed notice live here, in one place.
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { Button, MessageBar, MessageBarActions, MessageBarBody } from '@fluentui/react-components';
@@ -11,12 +11,14 @@ import { useOptions } from '../../reference/options';
 import { useTransition } from '../../transition/api';
 import { usePatchItem, type ItemOut, type ItemPatchIn } from '../api';
 import type { RowPermissions } from './ItemRow';
+import { RowActionDialog, type RowAction } from './RowActionDialog';
 import { ConditionDialog, GapDialog, NaDialog } from './StatusDialogs';
 
 type Dialog =
   | { kind: 'gap'; item: ItemOut; status: string }
   | { kind: 'na'; item: ItemOut; status: string }
   | { kind: 'condition'; item: ItemOut }
+  | { kind: 'row'; action: RowAction; item: ItemOut }
   | null;
 
 export interface ItemEditor {
@@ -28,6 +30,7 @@ export interface ItemEditor {
   onStatus: (item: ItemOut, status: string) => void;
   onInclude: (item: ItemOut) => void;
   onDesignEffectiveness: (item: ItemOut, value: string) => void;
+  onAction: (kind: RowAction, item: ItemOut) => void;
   /** Render once next to the list: the status dialogs and the "Evidence needed" notice. */
   overlays: ReactNode;
 }
@@ -95,6 +98,11 @@ export function useItemEditor(transitionId: string): ItemEditor {
     [doPatch],
   );
 
+  const onAction = useCallback(
+    (action: RowAction, item: ItemOut) => setDialog({ kind: 'row', action, item }),
+    [],
+  );
+
   const currentOrder =
     ref.data?.gates.find((g) => g.code === detail.data?.current_gate)?.order ?? 0;
   const dueGateOptions = (ref.data?.gates ?? [])
@@ -142,6 +150,14 @@ export function useItemEditor(transitionId: string): ItemEditor {
           onSubmit={(reason) => doPatch(dialog.item, { status: dialog.status, na_reason: reason })}
         />
       )}
+      {dialog?.kind === 'row' && (
+        <RowActionDialog
+          transitionId={transitionId}
+          action={dialog.action}
+          itemId={dialog.item.item_id}
+          onClose={() => setDialog(null)}
+        />
+      )}
       {dialog?.kind === 'condition' && (
         <ConditionDialog
           title={`Compliant with conditions: ${dialog.item.item_id}`}
@@ -164,6 +180,7 @@ export function useItemEditor(transitionId: string): ItemEditor {
     onStatus,
     onInclude,
     onDesignEffectiveness,
+    onAction,
     overlays,
   };
 }

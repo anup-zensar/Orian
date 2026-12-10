@@ -23,7 +23,7 @@ import { WorkspaceHeader } from '../workspace/header/WorkspaceHeader';
 import { TAB_COMPONENTS } from '../workspace/tabRegistry';
 import { useTransition } from '../transition/api';
 import { useTypeFlags } from './typeFlags';
-import { WORKSPACE_TABS, showsAiPlaybook, visibleTabs } from './workspaceTabs';
+import { WORKSPACE_TABS } from './workspaceTabs';
 
 const useStyles = makeStyles({
   tabs: {
@@ -138,6 +138,7 @@ export function TransitionWorkspace() {
   const { search, hash } = useLocation();
   const { data: detail, error, isPending } = useTransition(id);
   const flags = useTypeFlags(detail);
+  const base = `/transitions/${encodeURIComponent(id)}`;
   const current = WORKSPACE_TABS.find((t) => t.key === tab);
   const TabComponent = current ? TAB_COMPONENTS[current.key] : undefined;
   const redirect = (
@@ -146,11 +147,19 @@ export function TransitionWorkspace() {
       replace
     />
   );
+  // Removed tabs keep working as links: Assessment and Conditions are part of the Gates tab now
+  // (?item= and ?lens= are kept); the AI playbook went to Overview and the Gates tab (AtD panel).
+  if (tab === 'assessment' || tab === 'conditions')
+    return <Navigate to={{ pathname: `${base}/gates`, search, hash }} replace />;
+  if (tab === 'ai-playbook') {
+    if (isPending) return <LoadingState rows={3} />;
+    if (flags.hasEvalMetrics)
+      return <Navigate to={{ pathname: `${base}/gates`, search: '?gate=SG4_ATD', hash }} replace />;
+    return <Navigate to={{ pathname: `${base}/overview`, hash }} replace />;
+  }
   if (!current || !TabComponent) return redirect;
-  // The AI playbook tab is hidden (and its URL redirected) unless the project type switches it on.
-  if (detail && 'aiOnly' in current && !showsAiPlaybook(flags)) return redirect;
 
-  const tabs = visibleTabs(flags);
+  const tabs = WORKSPACE_TABS;
 
   return (
     <>

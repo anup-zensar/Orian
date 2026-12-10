@@ -1,10 +1,10 @@
-// Assessment filters live in the URL (spec 12): deep links and the back button work.
+// Checklist filters of the Gates tab live in the URL (spec 12): deep links, reloads and the back
+// button work, and the same filters apply on every gate sub-tab. (?gate= is the gate sub-tab itself.)
 import { useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router';
 import type { ItemQuery } from '../api';
 
-export interface AssessmentFilterValues {
-  gate: string; // '' = current gate and earlier, 'all' = every gate, else a gate code
+export interface ItemFilterValues {
   lens: string;
   source: string;
   status: string;
@@ -15,14 +15,13 @@ export interface AssessmentFilterValues {
   item: string; // deep-linked playbook id
 }
 
-const KEYS = ['gate', 'lens', 'source', 'status', 'owner', 'q', 'item'] as const;
+const KEYS = ['lens', 'source', 'status', 'owner', 'q', 'item'] as const;
 
-export function useAssessmentFilters() {
+export function useItemFilters() {
   const [params, setParams] = useSearchParams();
 
-  const values: AssessmentFilterValues = useMemo(
+  const values: ItemFilterValues = useMemo(
     () => ({
-      gate: params.get('gate') ?? '',
       lens: params.get('lens') ?? '',
       source: params.get('source') ?? '',
       status: params.get('status') ?? '',
@@ -37,7 +36,7 @@ export function useAssessmentFilters() {
 
   const update = useCallback(
     (
-      patch: Partial<Record<keyof AssessmentFilterValues, string | boolean | undefined>>,
+      patch: Partial<Record<keyof ItemFilterValues, string | boolean | undefined>>,
       replace = false,
     ) => {
       setParams(
@@ -64,12 +63,12 @@ export function useAssessmentFilters() {
     });
   }, [setParams]);
 
-  // A deep link (?item=) must find its row, so widen gate and applicability filters for it.
+  // Every gate is fetched; the panel of the selected gate picks its rows on the client.
+  // A deep link (?item=) must find its row, so it also widens the applicability filter.
   const hasItem = !!values.item;
   const query: ItemQuery = useMemo(
     () => ({
-      gate: values.gate && values.gate !== 'all' ? values.gate : undefined,
-      all_gates: values.gate === 'all' || (hasItem && !values.gate) || undefined,
+      all_gates: true,
       lens: values.lens || undefined,
       source: values.source || undefined,
       status: values.status || undefined,

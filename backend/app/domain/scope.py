@@ -657,5 +657,5 @@ def launch_assessment(db: Session, user: User, t: Transition) -> LaunchOut:
     return LaunchOut(
         transition_id=t.id,
         counts={**counts, "total": counts["total_applicable"]},
-        redirect=f"/transitions/{t.id}/assessment",
+        redirect=f"/transitions/{t.id}/gates",
     )

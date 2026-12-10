@@ -39,7 +39,7 @@ def test_seeded_request_shape(client, headers):
     body = res.json()
     assert body["type"] == "EXCEPTION" and body["status"] == "Pending"
     assert body["current_step"] == 1 and body["can_act"] is True
-    assert body["link"] == "/transitions/TR-0001/conditions"
+    assert body["link"] == "/transitions/TR-0001/gates"
     assert [s["status"] for s in body["steps"]] == ["Pending", "Waiting"]
     assert client.get(f"{API}/approvals/APR-9999", headers=headers("U14")).status_code == 404
 
@@ -134,7 +134,7 @@ def test_notifications_and_outbox_on_step_change(client, headers, fresh_seed):
     actions = {a["title"]: a for a in teams["adaptive_card_json"]["actions"]}
     assert actions["Approve"]["data"] == {"request_id": "APR-0001", "step": 2}
     assert actions["Reject"]["verb"] == "reject"
-    assert actions["Open in Orion"]["url"].endswith("/transitions/TR-0001/conditions")
+    assert actions["Open in Orion"]["url"].endswith("/transitions/TR-0001/gates")
     email = next(m for m in new if m["channel"] == "Email")
     assert "APR-0001" in email["related_ids"] and email["from_address"]
     notes = client.get(f"{API}/notifications", headers=headers("U14")).json()

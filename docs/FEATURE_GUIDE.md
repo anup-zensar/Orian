@@ -29,7 +29,7 @@ SG4 and SG6 are approval decisions. SG0, SG0-SG2, SG3 and SG5 are stage reviews.
 | Feature | What it does / use | Who | Connected to |
 |---|---|---|---|
 | KPI tiles | My open items, pending approvals, transitions I own, decisions in 14 days, critical gaps. Each tile opens a list. Note: "Critical gaps" counts items, the Control tower counts transitions (issue). | Working roles | Transitions, Approvals |
-| My work table | My open items with status and due gate. Open goes to the item. | Working roles | Assessment tab |
+| My work table | My open items with status and due gate. Open goes to the item. | Working roles | Gates tab |
 | Orion insights | Facts about gates near a decision, e.g. "1 critical gap/risk open (S45-014 ...) and 2 key deliverables missing". "Draft a chaser" makes a draft. May load empty for 1-2 s. | OR focal, OLM (button); Leadership sees text | Orion drafts, Gaps tab |
 | Recent activity | Newest changes with actor type. | All | Audit trail |
 | Portfolio summary | One card per portfolio with RAG and readiness. | Leadership | Control tower |
@@ -53,7 +53,8 @@ SG4 and SG6 are approval decisions. SG0, SG0-SG2, SG3 and SG5 are stage reviews.
 | Feature | What it does / use | Who | Connected to |
 |---|---|---|---|
 | Filters and search | Same filters as Control tower plus Only mine. Search by name, TR id, project id. | All | Control tower links, top-bar search |
-| Register, sort, Download | 13 sortable columns, CSV matches filtered rows. | All | Workspace |
+| AI / non-AI switch | Full-width switch under the filters: All transitions, AI transitions, Non-AI transitions, each with a count. Works on top of every filter; Download follows it. AI = the type has tiering, an AI profile or eval metrics (Admin). | All | Admin transition types |
+| Register, sort, Download | 13 sortable columns, CSV matches the shown rows. Readiness % shows the overall figure only; hover it for Business / Compliance / Technical. | All | Workspace |
 | New transition button | Opens intake. Disabled with a reason for read-only roles. | OR focal, PM, Admin | Intake |
 
 ## New transition (intake) and scope
@@ -65,15 +66,15 @@ SG4 and SG6 are approval decisions. SG0, SG0-SG2, SG3 and SG5 are stage reviews.
 | Fetch from ServiceNow (mock) | Pre-fills fields. Empty id does nothing (issue). | Form users | Mock integration |
 | Duplicate guard | Warns if the project already has a transition. | Form users | Existing transition |
 | Orion plain-words intake | Reads a sentence, email or file and proposes a pre-filled form. Extraction is weak (issue). Nothing is created until a person saves. | Create roles | Intake form |
-| AI tiering | Five questions give a proposed tier. OR focal proposes, only IRM confirms. AI transitions only. | OR focal, IRM | Scope, AI playbook, SG0 check |
-| Scope page | Yes / No / To confirm per golden-set and common item. Locked mandatory items. Tiles lag briefly (issue). | OR focal | Assessment |
+| AI tiering | Five questions give a proposed tier. OR focal proposes, only IRM confirms. AI transitions only. | OR focal, IRM | Scope, Overview (Risk tier card), SG0 check |
+| Scope page | Yes / No / To confirm per golden-set and common item. Locked mandatory items. Tiles lag briefly (issue). | OR focal | Gates |
 | Accept all recommendations | Orion proposes Yes/No; one click applies. | OR focal | Audit trail |
-| Launch readiness assessment | Creates the checklist items. Disabled until a tier is proposed (AI). | OR focal | Assessment, header box |
+| Launch readiness assessment | Creates the checklist items. Disabled until a tier is proposed (AI). | OR focal | Gates, header box |
 
 ---
 
 ## Transition workspace
-**What it is for:** one transition, with a header and tabs.
+**What it is for:** one transition, with a header and 8 tabs: Overview, Gaps, Evidence, Gates, Hypercare, OCET, Support model, Activity (the same for AI transitions; the former Assessment, Conditions and AI playbook tabs are now part of Gates, Gaps and Overview).
 
 **Header (all tabs):** gate stepper (a closed transition shows Closure as "Closed"), overall readiness % (share of the whole checklist done, so it can be low or Red while the gate may go ahead) and RAG (a grey "Closed" chip once closed), the box "Key deliverables at <gate>" (n of m done, what is missing, can the gate go ahead; hidden at Closure and once closed), next decision date (Set date), OR focal, autonomous mode switch.
 
@@ -82,26 +83,15 @@ SG4 and SG6 are approval decisions. SG0, SG0-SG2, SG3 and SG5 are stage reviews.
 
 | Feature | What it does / use | Who | Connected to |
 |---|---|---|---|
-| Readiness by lens | Business, Technical, Compliance done counts. | All | Assessment filters |
-| Needs attention and next actions | Workflow-rule list of critical gaps, key deliverables, conditions, risks. | All | OCET, Support model |
+| Readiness by lens | Business, Technical, Compliance done counts. | All | Gates (Checklist items, ?lens=) |
+| Needs attention and next actions | Workflow-rule list of critical gaps, key deliverables, conditions, risks. Item links open the item on the Gates tab. | All | Gates, OCET, Support model |
 | Additional details (Edit) | Custom fields. Changing AtD/AtO date updates next decision. | OR focal, Admin | Header, Control tower |
+| Risk tier card (AI types) | Tier, who proposed and confirmed, with a link to tiering. | All | Tiering |
+| AI profile (AI types) | Free-text fields (model, data, users) that Orion uses as context. | OR focal | Orion context |
 | Recent activity, Gate history | Latest events and decisions. | All | Activity |
 
-### Assessment
-**What it is for:** the full checklist where item status is set.
-
-| Feature | What it does / use | Who | Connected to |
-|---|---|---|---|
-| Filters | Search, lens, status, gate, only my items, source, owner, excluded. | All | URL |
-| Status dropdown | Business/Technical: Not started to Completed, Gap, N/A. Compliance: In review, Compliant, etc. Key deliverables need validated evidence and cannot be N/A. | Per lens role | Header box, Gaps |
-| Evidence badges | "Needs evidence" (nothing uploaded), "Evidence attached · mark Completed" (or "· mark Compliant" for Compliance items), "Evidence not validated" (only rejected or waiting evidence), "Evidence attached" on done items. Orion never changes the status; a person does. | All see | Evidence tab |
-| Design effectiveness | Compliance items need Yes or N/A here before Compliant. Set it in the expanded row; the badge, toast, Gaps card and the error message all point there. | IRM (also OR focal, OLM) | Gates |
-| N/A and Gap dialogs | N/A needs a reason; Gap needs severity and note. | Per lens role | Readiness |
-| Row menu, bulk actions | Add evidence, action, condition; bulk owner and N/A. | OR focal (bulk) | Evidence, Conditions |
-| Dependencies | Item waits for another item. | OR focal, IRM | Status block |
-
-### Gaps & actions
-**What it is for:** open gaps and missing key deliverables with Orion's next step.
+### Gaps (page title "Gaps, risks & actions")
+**What it is for:** open gaps and missing key deliverables with Orion's next step, the risk register and the actions.
 
 | Feature | What it does / use | Who | Connected to |
 |---|---|---|---|
@@ -109,6 +99,7 @@ SG4 and SG6 are approval decisions. SG0, SG0-SG2, SG3 and SG5 are stage reviews.
 | Gap cards | Severity, owner, Orion recommendation (often empty, issue). | All | Actions |
 | Create action | Dialog pre-filled from recommendation. | OR focal, PM, Architect, OLM, IRM | Actions table |
 | Draft chaser | Orion drafts a reminder to the owner. | OR focal | Orion drafts, Outbox |
+| Risk register, Add risk | List and add risks (ID, title, rating, decision). They also show on Overview, Needs attention. | OR focal, IRM | Overview |
 | Actions table | Edit and Close; overdue badge. | Action roles | Reminder rule R2 |
 
 ### Evidence
@@ -121,28 +112,29 @@ SG4 and SG6 are approval decisions. SG0, SG0-SG2, SG3 and SG5 are stage reviews.
 | Submit again | Reopens the dialog on a rejected row. | Same as add | New evidence row |
 | Filters, Download | Search, type, status; download stored file. | All | URL |
 
-### Conditions
-**What it is for:** conditions, exceptions, risks and dependencies.
-
-| Feature | What it does / use | Who | Connected to |
-|---|---|---|---|
-| Conditions | Create and close with a note. Closing does not complete the item. | OR focal, IRM | Gates, Closure |
-| Request exception | For Critical Compliance gaps; IRM then CISO/BISO. List shows all items (issue). | OR focal, IRM | Approvals, readiness |
-| Item dependencies, Risk register | Add and view. | OR focal, IRM | Assessment, Overview |
-
 ### Gates
-**What it is for:** per-gate readiness, Orion assessment, decisions and approvals.
+**What it is for:** per gate: the checklist where item status is set, readiness, Orion assessment, decisions, conditions and approvals. Items open with `?item=<ID>` (old /assessment, /conditions and /ai-playbook links redirect here).
 
 | Feature | What it does / use | Who | Connected to |
 |---|---|---|---|
-| Gate tabs | One panel per gate. | All | Stepper |
+| Gate tabs | One panel per gate (`?gate=`). | All | Stepper |
+| Checklist items | The items due at this gate, grouped by lens. Filters: Search, Lens, Status, Only my items, and under More filters Source, Owner, Show excluded items; Clear filters. Filters stay when you switch gate. | All | URL |
+| Open items from earlier gates | Current gate only: items due earlier and still open, grouped by gate and lens. | All | Header box |
+| Status dropdown | Business/Technical: Not started to Completed, Gap, N/A. Compliance: In review, Compliant, etc. Key deliverables need validated evidence and cannot be N/A. | Per lens role | Header box, Gaps |
+| Evidence badges | "Needs evidence" (nothing uploaded), "Evidence attached · mark Completed" (or "· mark Compliant" for Compliance items), "Evidence not validated" (only rejected or waiting evidence), "Evidence attached" on done items. Orion never changes the status; a person does. | All see | Evidence tab |
+| Design effectiveness | Compliance items need Yes or N/A here before Compliant. Set it in the expanded row; the badge, toast, Gaps card and the error message all point there. | IRM (also OR focal, OLM) | Readiness check |
+| N/A and Gap dialogs | N/A needs a reason; Gap needs severity and note. | Per lens role | Readiness |
+| Row menu | Add evidence, Create action, Add condition, Request exception (Compliance items), Dependencies (this item waits for another; Remove in the same dialog), Include again, View audit. All open in place. | OR focal, IRM (conditions, exceptions, dependencies) | Evidence, Approvals |
+| Bulk actions | Checkboxes, Set owner, Mark N/A with a reason. | OR focal | Audit trail |
 | Readiness check | Verdict, key deliverables missing, other gate checks, critical gaps (info), conditions, carried items, exceptions, eval results. | All | Hypercare, OCET, Support model |
+| Close a condition | Close on each open condition in the Readiness card, with a closing note. Closing does not complete the item (a warning says so while it is open). | OR focal, IRM | Closure |
+| Request exception, pending exceptions | Request exception from the row menu (Critical Compliance gaps; IRM then CISO/BISO). Pending exceptions show on the card and link to the chain on Approvals. | OR focal, IRM | Approvals |
+| Evaluation results (AtD panel, AI types) | Eval metrics with targets for the tier, Import eval results (mock), Pass/Fail. Failing metrics block AtD. | Editors | AtD readiness |
 | Orion assessment | Words the verdict and proposes next steps. | All see; OR focal acts | Drafts, OCET |
-| Proceed / with conditions / Hold | Stage review at SG0-SG3, SG5. Hold needs a note. | OR focal | Stepper, Conditions |
+| Proceed / with conditions / Hold | Stage review at SG0-SG3, SG5. Hold needs a note. | OR focal | Stepper, Gates (conditions) |
 | Request approval | Orion drafts to first approver; a person sends. | OR focal | Drafts, Approvals |
 | Approve / with conditions / Return | Disabled until the chain is approved. | OR focal | Next gate |
 | Record project closure | Needs the closure checks clear (open conditions, actions, defects). In the default mode the "All carried items are done" row is information only. | OR focal | Registers |
-| Deliverables due | Inline status editing. | Edit roles | Assessment |
 
 ### Hypercare
 **What it is for:** defect tracker for AtO and Closure.
@@ -172,15 +164,6 @@ SG4 and SG6 are approval decisions. SG0, SG0-SG2, SG3 and SG5 are stage reviews.
 | Send for review | Mei then Sofia approve. | Editors | Approvals, FW-035 |
 | 4 Export | Generate and download a real 9-slide PPT. | Editors; download also Leadership | Evidence, FW-027..035 |
 
-### AI playbook (AI transitions)
-**What it is for:** tier, AI profile and evaluation metrics.
-
-| Feature | What it does / use | Who | Connected to |
-|---|---|---|---|
-| Risk tier card | Tier, who proposed and confirmed. | All | Tiering |
-| AI profile | Free-text fields. | OR focal | Orion context |
-| Eval metrics, Save results | Failing metrics block AtD. Import (mock) gives no feedback (issue). | Editors | Gates readiness |
-
 ### Activity
 **What it is for:** per-transition audit list.
 
@@ -197,7 +180,7 @@ SG4 and SG6 are approval decisions. SG0, SG0-SG2, SG3 and SG5 are stage reviews.
 |---|---|---|---|
 | Waiting for me / Requested by me / All | Tabs; opens on the first tab that has items. | All; All tab for OR focal and Admin | Bell, Gates |
 | Approve / Reject | Optional comment; reject needs one. Only the current step. | Current approver | OCET, support model, gates, exceptions |
-| Deep link ?request= | Opens a request in any tab. | All | Conditions, Gates |
+| Deep link ?request= | Opens a request in any tab. | All | Gates |
 
 ## Orion drafts
 **What it is for:** review and send what Orion or a rule drafted.
@@ -264,7 +247,7 @@ SG4 and SG6 are approval decisions. SG0, SG0-SG2, SG3 and SG5 are stage reviews.
 3. **Support model:** Inputs -> Generate -> edit -> Send for review -> Architect then OLM approve -> FW-027..035 Complete -> PPT attached as evidence on FW-035.
 4. **Gaps to message:** Gaps card -> Draft chaser -> Orion drafts -> edit -> Send -> Outbox (Email and Teams).
 5. **Hypercare to AtO:** tracker tick or P1/P2 defects -> Other gate checks at SG6 -> approval -> Closure.
-6. **Conditions:** Proceed with conditions -> Conditions tab -> shown at later gates -> must be closed before Closure.
+6. **Conditions:** Proceed with conditions -> Gates tab, Readiness card (Open conditions) -> shown at later gates -> closed there with Close before Closure.
 7. **Admin to behaviour:** Forms and lists -> intake; Checklists and key flag -> header box and gates; Gate rules switch -> what blocks; RAG numbers -> chips; permissions -> disabled buttons and API 403; Messages -> draft wording.
 8. **Audit:** every step above writes an event with its actor type.
 

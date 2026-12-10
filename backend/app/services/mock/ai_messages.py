@@ -60,9 +60,7 @@ def _when(ctx: Mapping[str, Any]) -> str:
 def _item_link(ctx: Mapping[str, Any], item: Mapping[str, Any]) -> str:
     if item.get("deep_link"):
         return str(item["deep_link"])
-    return (
-        f"{_base()}/transitions/{ctx.get('transition_id', '')}/assessment?item={item.get('id', '')}"
-    )
+    return f"{_base()}/transitions/{ctx.get('transition_id', '')}/gates?item={item.get('id', '')}"
 
 
 def _items(ctx: Mapping[str, Any]) -> list[Mapping[str, Any]]:

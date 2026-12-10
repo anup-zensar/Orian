@@ -36,6 +36,9 @@ interface RemovedFilter {
 export type UrlFilters = Partial<Record<FilterKey, string>> &
   Partial<Record<CustomFilterKey, string>>;
 
+const KIND_PARAM = 'kind';
+export type Kind = 'all' | 'ai' | 'non-ai';
+
 const RAGS = ['Red', 'Amber', 'Green', 'Grey'];
 const STATUSES = ['Active', 'Closed'];
 const INTEGER = /^\d+$/;
@@ -157,6 +160,7 @@ export function useUrlFilters() {
     setParams((prev) => {
       const next = new URLSearchParams(prev);
       for (const key of FILTER_KEYS) next.delete(key);
+      next.delete(KIND_PARAM); // the AI / non-AI switch goes back to "All transitions"
       for (const key of [...next.keys()]) if (key.startsWith('cf_')) next.delete(key);
       return next;
     });
@@ -173,5 +177,28 @@ export function useUrlFilters() {
   ];
   const notice = parts.length > 0 ? parts.join(' ') : undefined;
 
-  return { filters, update, clear, activeCount: Object.keys(filters).length, notice };
+  // ?kind=ai | non-ai narrows the register on top of the filters; it is not sent to the API.
+  const kindParam = params.get(KIND_PARAM);
+  const kind: Kind = kindParam === 'ai' || kindParam === 'non-ai' ? kindParam : 'all';
+  const setKind = useCallback(
+    (value: Kind) => {
+      setParams((prev) => {
+        const next = new URLSearchParams(prev);
+        if (value === 'all') next.delete(KIND_PARAM);
+        else next.set(KIND_PARAM, value);
+        return next;
+      });
+    },
+    [setParams],
+  );
+
+  return {
+    filters,
+    kind,
+    setKind,
+    update,
+    clear,
+    activeCount: Object.keys(filters).length,
+    notice,
+  };
 }

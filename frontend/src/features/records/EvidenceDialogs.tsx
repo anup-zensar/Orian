@@ -78,8 +78,8 @@ export function AddEvidenceDialog(props: {
             {!rejected && itemId && (
               <ToastBody>
                 {props.items?.find((i) => i.item_id === itemId)?.lens === 'Compliance'
-                  ? `Next: set Design effectiveness, then set ${itemId} to Compliant (Assessment tab).`
-                  : `Next: set ${itemId} to Completed (Assessment or Gates tab).`}
+                  ? `Next: set Design effectiveness, then set ${itemId} to Compliant (Gates tab).`
+                  : `Next: set ${itemId} to Completed (Gates tab).`}
               </ToastBody>
             )}
           </Toast>,

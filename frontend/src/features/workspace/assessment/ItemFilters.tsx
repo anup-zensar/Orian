@@ -14,7 +14,7 @@ import { cardRadius } from '../../../theme/orionTheme';
 import { useReference } from '../../reference/api';
 import { itemStatusList, useOptionLabel } from '../../reference/options';
 import { useUsers } from '../../users/api';
-import type { AssessmentFilterValues } from './useAssessmentFilters';
+import type { ItemFilterValues } from './useItemFilters';
 
 const useStyles = makeStyles({
   bar: {
@@ -38,12 +38,12 @@ const useStyles = makeStyles({
 });
 
 type Update = (
-  patch: Partial<Record<keyof AssessmentFilterValues, string | boolean | undefined>>,
+  patch: Partial<Record<keyof ItemFilterValues, string | boolean | undefined>>,
   replace?: boolean,
 ) => void;
 
-export function AssessmentFilters(props: {
-  values: AssessmentFilterValues;
+export function ItemFilters(props: {
+  values: ItemFilterValues;
   update: Update;
   clear: () => void;
   activeCount: number;
@@ -93,22 +93,8 @@ export function AssessmentFilters(props: {
     value: values.join(','),
   }));
 
-  const gate = (
-    <Field label="Gate">
-      <Select value={values.gate} onChange={(_, d) => update({ gate: d.value || undefined })}>
-        <option value="">Current gate & earlier</option>
-        {(ref.data?.gates ?? []).map((g) => (
-          <option key={g.code} value={g.code}>
-            Up to {g.short}
-          </option>
-        ))}
-        <option value="all">All gates (incl. upcoming)</option>
-      </Select>
-    </Field>
-  );
-
   return (
-    <div className={s.bar} role="search" aria-label="Assessment filters">
+    <div className={s.bar} role="search" aria-label="Checklist filters">
       <FormGrid minColWidth={180} className={s.controls}>
         <Field label="Search">
           <Input
@@ -142,7 +128,6 @@ export function AssessmentFilters(props: {
             ))}
           </Select>
         </Field>
-        {gate}
         <div className={s.switchCell}>
           <Switch
             label="Only my items"

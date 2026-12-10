@@ -271,7 +271,7 @@ def test_launch_creates_items_with_decisions_owners_and_audit(client, headers, d
     res = _launch(client, headers, tid)
     assert res.status_code == 200, res.text
     out = res.json()
-    assert out["transition_id"] == tid and out["redirect"] == f"/transitions/{tid}/assessment"
+    assert out["transition_id"] == tid and out["redirect"] == f"/transitions/{tid}/gates"
     c = out["counts"]
     assert c["framework"] == 72 and c["common"] == 2
     assert c["golden_set_applies"] == 1 and c["golden_set_to_confirm"] == 3

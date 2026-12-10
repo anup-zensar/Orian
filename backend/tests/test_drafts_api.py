@@ -37,7 +37,7 @@ def test_draft_message_chaser_template():
         "Action needed: Red-team <evidence> for Mobility Knowledge Agent (AtD in 21 days)"
     )
     assert "Orion, on behalf of Asha" in out["body_html"]
-    assert "/transitions/TR-0001/assessment?item=S45-014" in out["body_html"]
+    assert "/transitions/TR-0001/gates?item=S45-014" in out["body_html"]
     assert "<evidence>" not in out["body_html"]
     assert draft_message("chaser", ctx) == out
     for kind in ("Reminder", "Input request", "Approval request", "Leadership update"):

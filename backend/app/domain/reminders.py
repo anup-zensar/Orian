@@ -56,12 +56,12 @@ from app.services.factory import get_ai_service, get_mail_service, get_notificat
 DEDUPE_WINDOW = timedelta(hours=24)
 _SUPERSEDED_OCET = ("Superseded", "Rejected", "Approved")
 _TAB = {  # where the recipient should land (workspace tabs, stable deep links)
-    "R1": "assessment",
+    "R1": "gates",
     "R2": "gaps",
     "R3": "gates",
     "R4": "gates",
     "R5": "ocet",
-    "R6": "assessment",
+    "R6": "gates",
     "R7": "support-model",
 }
 

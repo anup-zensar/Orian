@@ -1037,16 +1037,16 @@ def _refusal(intent: str, cmd: dict[str, Any], context_tid: str | None = None) -
                 "the IRM sets compliance status and confirms tiers, and the evidence reviewer "
                 "accepts evidence"
             )
-            where = "the Assessment tab"
+            where = "the Gates tab"
             href = (
-                f"/transitions/{tid}/assessment" + (f"?item={items[0]}" if items else "")
+                f"/transitions/{tid}/gates" + (f"?item={items[0]}" if items else "")
                 if tid
                 else "/transitions"
             )
         elif re.search(r"\b(condition|con\s*-?\d+|risk|exception)\b", excerpt):
             who = "the OR focal or the IRM manage conditions, risks and exceptions"
-            where = "the Conditions tab"
-            href = f"/transitions/{tid}/conditions" if tid else "/transitions"
+            where = "the Gates tab"
+            href = f"/transitions/{tid}/gates" if tid else "/transitions"
         else:
             who = "the person who owns that decision does"
             where = "the transition workspace"
@@ -1615,7 +1615,7 @@ def _b_update_item(
                 f"{args['item_id']}'."
             ),
             LinkMessage(
-                label="Open the item", href=f"/transitions/{t.id}/assessment?item={args['item_id']}"
+                label="Open the item", href=f"/transitions/{t.id}/gates?item={args['item_id']}"
             ),
         ]
     if "status" in changes:

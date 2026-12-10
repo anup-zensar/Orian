@@ -35,6 +35,7 @@ import {
   useOptionLabel,
 } from '../../reference/options';
 import type { ItemOut } from '../api';
+import type { RowAction } from './RowActionDialog';
 import { ROW_GRID } from './rowLayout';
 
 const useStyles = makeStyles({
@@ -101,6 +102,8 @@ export interface ItemRowProps {
   onStatus: (item: ItemOut, status: string) => void;
   onDesignEffectiveness: (item: ItemOut, value: string) => void;
   onInclude: (item: ItemOut) => void;
+  /** Row-menu forms that open in place (condition, exception, dependency). */
+  onAction: (kind: RowAction, item: ItemOut) => void;
 }
 
 function ItemRowImpl(p: ItemRowProps) {
@@ -123,6 +126,17 @@ function ItemRowImpl(p: ItemRowProps) {
       disabled={!can(perm)}
       secondaryContent={can(perm) ? undefined : (p.perms.denied[perm] ?? 'Not permitted')}
       onClick={() => go(path)}
+    >
+      {label}
+    </MenuItem>
+  );
+
+  const actionItem = (perm: string, label: string, kind: RowAction, denied?: string) => (
+    <MenuItem
+      key={label}
+      disabled={!can(perm)}
+      secondaryContent={can(perm) ? undefined : (denied ?? p.perms.denied[perm] ?? 'Not permitted')}
+      onClick={() => p.onAction(kind, item)}
     >
       {label}
     </MenuItem>
@@ -312,13 +326,15 @@ function ItemRowImpl(p: ItemRowProps) {
             <MenuList>
               {menuItem('manage_evidence', 'Add evidence', `evidence?item=${pid}&new=1`)}
               {menuItem('manage_actions', 'Create action', `gaps?new=1&item=${pid}`)}
-              {menuItem('manage_conditions', 'Add condition', `conditions?new=1&item=${pid}`)}
+              {actionItem('manage_conditions', 'Add condition', 'condition')}
               {item.lens === 'Compliance' &&
-                menuItem(
-                  'request_exception',
-                  'Request exception',
-                  `conditions?exception=1&item=${pid}`,
-                )}
+                actionItem('request_exception', 'Request exception', 'exception')}
+              {actionItem(
+                'manage_conditions',
+                'Dependencies',
+                'dependency',
+                'Only the OR focal or IRM can set item dependencies',
+              )}
               {includeAgain && (
                 <MenuItem
                   disabled={!canInclude}

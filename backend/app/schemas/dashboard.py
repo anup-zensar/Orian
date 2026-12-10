@@ -23,7 +23,7 @@ class WorkItemOut(BaseModel):
     gap_severity: str | None  # items in Gap / Non-compliant
     due_label: str  # e.g. "AtD · 21 days", "Due 2026-11-21", "Waiting 1 day"
     due_date: date | None  # sort key (decision date for items, due date for actions)
-    link: str  # deep link route, e.g. /transitions/TR-0001/assessment?item=S45-014
+    link: str  # deep link route, e.g. /transitions/TR-0001/gates?item=S45-014
 
 
 class PortfolioTileOut(BaseModel):
