@@ -184,3 +184,28 @@ def test_generator_flows_team_types_and_third_party_trigger():
     )
     assert third["support_mode"] == "third_party"
     assert [e["name"] for e in third["environments"]] == ["UAT", "Production"]
+
+
+def test_client_logo_top_right_of_every_header(monkeypatch):
+    """CR-06: the client logo sits inside the header bar, right of the title, on all nine slides."""
+    from pptx.enum.shapes import MSO_SHAPE_TYPE
+    from pptx.util import Inches
+
+    from app.services import pptx_support_model as deck
+
+    assert deck.LOGO_PATH.is_file()
+    prs = _open(_voc())
+    for slide in prs.slides:
+        logos = [s for s in slide.shapes if s.shape_type == MSO_SHAPE_TYPE.PICTURE]
+        assert [s.name for s in logos] == ["Logo"]
+        logo = logos[0]
+        title = next(s for s in slide.shapes if s.name == "Title")
+        assert logo.top >= 0 and logo.top + logo.height <= Inches(deck.HEADER_H)
+        assert logo.left + logo.width <= prs.slide_width
+        assert logo.left >= title.left + title.width  # never on top of the title
+
+    # the deck still builds (without the logo) if the picture is missing
+    monkeypatch.setattr(deck, "LOGO_PATH", deck.LOGO_PATH.with_name("missing.png"))
+    prs = _open(_voc())
+    assert len(prs.slides) == 9
+    assert not any(s.shape_type == MSO_SHAPE_TYPE.PICTURE for sl in prs.slides for s in sl.shapes)

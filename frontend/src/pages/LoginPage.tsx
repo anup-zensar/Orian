@@ -13,15 +13,15 @@ import {
   tokens,
 } from '@fluentui/react-components';
 import {
+  BrainCircuit20Regular,
   ChevronRight20Regular,
-  DataTrending20Regular,
+  DocumentArrowRight20Regular,
   PersonKey20Regular,
-  ShieldCheckmark20Regular,
   Sparkle20Filled,
 } from '@fluentui/react-icons';
 import { safeNext } from '../auth/safeNext';
 import { useAuth } from '../auth/useAuth';
-import { OrionLogo } from '../components/OrionLogo';
+import { AppLogo } from '../components/AppLogo';
 import { useUsers } from '../features/users/api';
 import { ErrorState } from '../components/ErrorState';
 import { LoadingState } from '../components/LoadingState';
@@ -51,22 +51,19 @@ const useStyles = makeStyles({
     color: palette.onYellow,
     '@media (max-width: 860px)': { flex: '0 0 auto', maxWidth: 'none', padding: '28px 24px' },
   },
-  title: { margin: `${tokens.spacingVerticalL} 0 0`, lineHeight: 1.1 },
-  wordmark: { display: 'block', fontSize: '48px', fontWeight: 700, letterSpacing: '-0.5px' },
-  tagline: { display: 'block', fontSize: '20px', fontWeight: 600, marginTop: '6px' },
-  srOnly: {
-    position: 'absolute',
-    width: '1px',
-    height: '1px',
-    overflow: 'hidden',
-    clip: 'rect(0 0 0 0)',
-    whiteSpace: 'nowrap',
+  title: {
+    margin: `${tokens.spacingVerticalL} 0 0`,
+    lineHeight: 1.1,
+    fontSize: '48px',
+    fontWeight: 700,
+    letterSpacing: '-0.5px',
   },
   lead: {
-    fontSize: '17px',
-    lineHeight: 1.5,
-    marginTop: tokens.spacingVerticalL,
-    maxWidth: '400px',
+    fontSize: '19px',
+    fontWeight: 600,
+    lineHeight: 1.45,
+    margin: `${tokens.spacingVerticalM} 0 0`,
+    maxWidth: '460px',
   },
   points: {
     listStyle: 'none',
@@ -79,9 +76,10 @@ const useStyles = makeStyles({
   },
   point: {
     display: 'flex',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: tokens.spacingHorizontalM,
     fontSize: '15px',
+    lineHeight: 1.45,
   },
   pointIcon: {
     flexShrink: 0,
@@ -165,12 +163,29 @@ const useStyles = makeStyles({
   chevron: { flexShrink: 0, color: tokens.colorNeutralForeground3 },
 });
 
+const LEAD =
+  'Transforming Operate Readiness from a manual, reactive, checklist-driven process into an ' +
+  'intelligent, proactive, and autonomous assurance capability.';
+
 const POINTS: { icon: ReactNode; text: string }[] = [
-  { icon: <DataTrending20Regular />, text: "See every transition's readiness in one place" },
-  { icon: <Sparkle20Filled />, text: 'Orion drafts, chases and summarises – people decide' },
   {
-    icon: <ShieldCheckmark20Regular />,
-    text: 'Gates, approvals and evidence with a full audit trail',
+    icon: <BrainCircuit20Regular />,
+    text:
+      'AI-driven evaluation of Operate Readiness across stage gates, proactively identifying ' +
+      'gaps, risks, dependencies and potential transition failures.',
+  },
+  {
+    icon: <Sparkle20Filled />,
+    text:
+      'Agentic AI automates end-to-end readiness activities, including stakeholder ' +
+      'coordination, evidence collection, action tracking, follow-ups and governance checkpoints.',
+  },
+  {
+    icon: <DocumentArrowRight20Regular />,
+    text:
+      'Automatically transforms architecture discussions, project documentation, and technical ' +
+      'walkthroughs into actionable support models, operational knowledge and transition ' +
+      'deliverables.',
   },
 ];
 
@@ -215,18 +230,9 @@ export function LoginPage() {
     <div className={s.page}>
       <aside className={s.brand}>
         <div>
-          <OrionLogo size={56} />
-          <h1 className={s.title}>
-            <span className={s.wordmark}>Orion</span>
-            <span className={s.srOnly}> – </span>
-            <span className={s.tagline}>
-              Operate Readiness Intelligence &amp; Orchestration Navigator
-            </span>
-          </h1>
-          <p className={s.lead}>
-            One place to run every transition to operations: readiness, gates, approvals and the
-            support model.
-          </p>
+          <AppLogo size={64} />
+          <h1 className={s.title}>Orion</h1>
+          <p className={s.lead}>{LEAD}</p>
         </div>
         <ul className={s.points}>
           {POINTS.map((p) => (

@@ -14,6 +14,7 @@ import io
 import math
 import re
 from collections.abc import Mapping, Sequence
+from pathlib import Path
 from typing import Any
 
 from lxml import etree
@@ -32,6 +33,9 @@ TEMPLATE_NAME = "PTIV ORB (placeholder)"
 SLIDE_W = 13.333
 SLIDE_H = 7.5
 HEADER_H = 0.9
+# Client logo (Shell pecten, CR-06), top right of every slide's header bar; same file as the web app.
+LOGO_PATH = Path(__file__).resolve().parent.parent / "assets" / "shell-logo.png"
+LOGO_H = 0.6
 _CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
 
 
@@ -133,11 +137,16 @@ def _base_slide(prs: Any, title: str, slide_no: int) -> Any:
         slide,
         0.5,
         0.15,
-        12.3,
+        11.4,
         0.6,
         [(_short(title, 90), 28, t["header_fg"], True)],
         name="Title",
     )
+    if LOGO_PATH.is_file():  # the deck still builds if the picture is missing
+        top = Inches((HEADER_H - LOGO_H) / 2)
+        logo = slide.shapes.add_picture(str(LOGO_PATH), 0, top, height=Inches(LOGO_H))
+        logo.left = prs.slide_width - Inches(0.4) - logo.width
+        logo.name = "Logo"
     _textbox(
         slide,
         0.5,

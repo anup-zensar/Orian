@@ -20,7 +20,7 @@ import {
 } from '@fluentui/react-components';
 import { Sparkle20Regular } from '@fluentui/react-icons';
 import { useAuth } from '../auth/useAuth';
-import { OrionLogo } from '../components/OrionLogo';
+import { AppLogo } from '../components/AppLogo';
 import { NotificationsBell } from '../features/notifications/NotificationsBell';
 import { useMe, useUsers } from '../features/users/api';
 import { ai, palette } from '../theme/orionTheme';
@@ -99,7 +99,7 @@ export function TopBar(props: { orionOpen: boolean; onToggleOrion: () => void })
     <header className={s.header}>
       <div className={s.bar}>
         <div className={s.brand}>
-          <OrionLogo />
+          <AppLogo />
           <span className={s.wordmark}>Orion</span>
           <Caption1 className={s.tagline}>
             Operate Readiness Intelligence &amp; Orchestration Navigator
