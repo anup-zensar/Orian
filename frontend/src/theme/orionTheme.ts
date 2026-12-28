@@ -41,15 +41,6 @@ export const ai = {
 export const cardShadow = '0 2px 8px rgba(0, 0, 0, 0.08)';
 export const cardRadius = '12px';
 
-/** Kept for existing imports: surface colours that are not Fluent tokens. */
-export const surface = {
-  canvas: palette.canvas,
-  ai: ai.main,
-  aiStrong: ai.strong,
-  aiTint: ai.tint,
-  aiText: ai.text,
-} as const;
-
 /** Brand ramp around Shell yellow. Fluent maps step 80 to the brand fill, 90 hover, 70 pressed. */
 export const orionBrand: BrandVariants = {
   10: '#1F1800',

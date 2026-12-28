@@ -12,13 +12,10 @@ export type Source = S['SourceIO'];
 export type ConfluenceSummary = S['ConfluenceSummaryOut'];
 export type GenerateResult = S['GenerateOut'];
 export type PptxResult = S['PptxOut'];
-export type SupportModelListItem = S['SupportModelListItemOut'];
 export type LinkedItem = S['LinkedItemOut'];
 
 export const supportModelKey = (transitionId: string) =>
   transitionKey(transitionId, 'support-model');
-/** Prefixed with 'transitions' so invalidateTransitionData also refreshes the list page. */
-export const supportModelsListKey = ['transitions', 'support-models'] as const;
 
 export function useSupportModel(transitionId: string) {
   return useQuery({
@@ -27,13 +24,6 @@ export function useSupportModel(transitionId: string) {
       apiFetch<SupportModel>(`/transitions/${encodeURIComponent(transitionId)}/support-model`, {
         signal,
       }),
-  });
-}
-
-export function useSupportModels() {
-  return useQuery({
-    queryKey: supportModelsListKey,
-    queryFn: ({ signal }) => apiFetch<SupportModelListItem[]>('/support-models', { signal }),
   });
 }
 

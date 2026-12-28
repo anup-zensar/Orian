@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 
-from app.rules.constants import DONE_STATUSES, NA_STATUSES, is_open_status
+from app.rules.constants import DONE_STATUSES, is_open_status
 
 
 def evidence_violation(
@@ -52,10 +52,6 @@ def key_deliverable_na_violation(
     if key_deliverable and becomes_na:
         return f"{item_id} is a key deliverable and cannot be marked Not applicable."
     return None
-
-
-def is_na_status(status: str) -> bool:
-    return status in NA_STATUSES
 
 
 def validate_depends_on(

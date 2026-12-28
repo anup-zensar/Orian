@@ -38,6 +38,3 @@ export function Toolbar(props: {
     </div>
   );
 }
-
-/** Alias with the name used for form footers. */
-export const ActionsRow = Toolbar;

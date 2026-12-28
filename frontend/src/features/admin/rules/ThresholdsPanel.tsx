@@ -4,6 +4,7 @@ import { FormGrid } from '../../../components/layout/FormGrid';
 import { ErrorState } from '../../../components/ErrorState';
 import { LoadingState } from '../../../components/LoadingState';
 import type { ThresholdsAdmin } from '../../../api/types';
+import { plural } from '../../../lib/format';
 import { usePutThresholds, useThresholds } from '../peopleRulesApi';
 import { ReasonsBar, SaveBar } from '../peopleRulesUi';
 import { useDirty } from '../useDirty';
@@ -52,8 +53,6 @@ const useStyles = makeStyles({
   },
   note: { color: tokens.colorNeutralForeground3, margin: 0 },
 });
-
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** The rule in plain words, built from the numbers being edited. */
 function ragSentences(r: Rag): { red: string; amber: string; green: string } {

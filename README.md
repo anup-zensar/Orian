@@ -16,7 +16,7 @@ later without changing the screens or the business rules.
 | [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md) | The presenter's script with exact clicks (about 25 minutes) |
 | [`docs/FEATURE_GUIDE.md`](docs/FEATURE_GUIDE.md) | Page-by-page guide: every feature, what it is for, who can use it, how features connect |
 | [`docs/REQUIREMENTS.md`](docs/REQUIREMENTS.md) | Behaviour spec (source of truth) |
-| [`PLAN.md`](PLAN.md) | Milestones, status, every assumption (A-01 to A-96), open questions |
+| [`PLAN.md`](PLAN.md) | Milestones, status, every assumption (A-01 to A-161), open questions |
 | [`seed/`](seed/) | Seed data (source of truth for data). [`reference/`](reference/) is the client prototype, used only to cross-check form labels. |
 
 ---

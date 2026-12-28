@@ -64,7 +64,7 @@ import { SplitLayout } from '../../components/layout/SplitLayout';
 ```
 
 ```tsx
-import { Toolbar } from '../../components/layout/Toolbar';   // alias: ActionsRow
+import { Toolbar } from '../../components/layout/Toolbar';
 <Toolbar align="end">                 {/* "start" | "end" | "between"; wraps instead of overflowing */}
   <Button>Cancel</Button><Button appearance="primary">Save</Button>
 </Toolbar>
